@@ -6,7 +6,9 @@
 // statements (units). A unit declares names (const, let, var, function, class, an import's
 // bindings, an export list's, export default's "default") or runs as the module loads (an
 // expression, a side-effect import, a describe or test call). It names every identifier its text
-// holds, property names and shadowed locals too: a unit may use more than it does, never less.
+// holds, property names and shadowed locals too: a unit may use more than it does, never less. Its
+// text, which a change is told by, holds every token's, a string's and a template literal's
+// characters too: a message reworded changes the declaration that says it.
 //
 // A change to a module, its text before and after compared unit by unit, is the names whose units'
 // text differs and whether what runs as it loads does (unitChanges). From there (reach) a changed
@@ -14,8 +16,9 @@
 // (a namespace import, a re-export and export * too) and the units that import its module
 // dynamically; a change to what runs as a module loads reaches every module that loads it, as the
 // import graph did before. A test file is reached when what runs as it loads is: its describe and
-// test calls name what they use. A module whose text can't be read so, or whose text before isn't
-// known, counts as changed whole: every name it declares, and what runs as it loads.
+// test calls name what they use. A module run by its path (bun src/main.ts) reaches what runs it
+// whole on any change that reaches it. A module whose text can't be read so, or whose text before
+// isn't known, counts as changed whole: every name it declares, and what runs as it loads.
 
 /** A top-level statement of a module, as Bun prints it. */
 export interface Unit {
@@ -86,16 +89,18 @@ export const tokens = (js: string): ReadonlyArray<Token> | undefined => {
     out.push({ kind, text, newline })
     newline = false
   }
-  // A template literal's text from `at`, to its end or its next ${; false where it runs out.
-  const template = (): boolean => {
+  // A template literal's text from `start`, to its end or its next ${, its characters the token's
+  // text, which a change of a message's wording changes; false where it runs out.
+  const template = (start: number): boolean => {
     while (at < js.length) {
       const char = js[at]
       if (char === "\\") at += 2
       else if (char === "`") {
         at++
-        push("template", "`")
+        push("template", js.slice(start, at))
         return true
       } else if (char === "$" && js[at + 1] === "{") {
+        push("template", js.slice(start, at))
         at += 2
         braces.push(true)
         push("punct", "${")
@@ -129,7 +134,7 @@ export const tokens = (js: string): ReadonlyArray<Token> | undefined => {
       push("string", js.slice(start, at))
     } else if (char === "`") {
       at++
-      if (!template()) return undefined
+      if (!template(at - 1)) return undefined
     } else if (wordStart.test(char)) {
       const start = at++
       while (at < js.length && wordPart.test(js[at] ?? "")) at++
@@ -151,7 +156,7 @@ export const tokens = (js: string): ReadonlyArray<Token> | undefined => {
       braces.pop()
       at++
       push("punct", "}")
-      if (!template()) return undefined
+      if (!template(at)) return undefined
     } else {
       if (char === "{") braces.push(false)
       else if (char === "}") braces.pop()
@@ -195,6 +200,20 @@ const regexEnd = (js: string, start: number): number | undefined => {
 /** The words that may follow a block's } in the same statement. */
 const sameStatement = new Set(["else", "catch", "finally", "while", "instanceof", "in", "of", "as"])
 
+/** The punctuation that, on the line after a block's }, goes on with its statement. */
+const goesOn = ".?:,=+-*/%&|^<>)]}"
+
+/**
+ * Whether a block's } ends its statement, `next` the token after it: Bun ends every statement but a
+ * declaration of a function or a class, or a block, with a ;, and starts the next on a line of its
+ * own, an IIFE's ( or an array's [ too.
+ */
+const endsAfterBlock = (next: Token | undefined): boolean =>
+  next === undefined ||
+  (next.newline &&
+    !(next.kind === "word" && sameStatement.has(next.text)) &&
+    !(next.kind === "punct" && goesOn.includes(next.text)))
+
 /** The top-level statements of a module's tokens: each ends at a ; or a block's } that ends it. */
 const statements = (all: ReadonlyArray<Token>): ReadonlyArray<ReadonlyArray<Token>> => {
   const out: Array<Array<Token>> = []
@@ -209,11 +228,7 @@ const statements = (all: ReadonlyArray<Token>): ReadonlyArray<ReadonlyArray<Toke
     if (depth !== 0) return
     const next = all[at + 1]
     const ends =
-      (token.kind === "punct" && token.text === ";") ||
-      (token.kind === "punct" &&
-        token.text === "}" &&
-        (next === undefined ||
-          (next.newline && next.kind === "word" && !sameStatement.has(next.text))))
+      token.kind === "punct" && (token.text === ";" || (token.text === "}" && endsAfterBlock(next)))
     if (ends) {
       out.push(current)
       current = []
@@ -460,14 +475,16 @@ export const unitChanges = (before: Units | undefined, after: Units | undefined)
 /**
  * The modules a change reaches: the files whose load it reaches, from `changes`, each changed
  * module's change. `units` holds each module's units (undefined for one that can't be read),
- * `loaded` the modules each module imports statically, by path, and `resolve` a specifier of a
- * module to the path it names.
+ * `loaded` the modules each module imports statically, by path, `resolve` a specifier of a module
+ * to the path it names, and `runners` the modules that run each module by its path, as a test runs
+ * bun src/main.ts: a change that reaches anything of the module run reaches them whole.
  */
 export const reach = (
   changes: ReadonlyMap<string, Change>,
   units: ReadonlyMap<string, Units | undefined>,
   loaded: ReadonlyMap<string, ReadonlyArray<string>>,
   resolve: (from: string, specifier: string) => string | undefined,
+  runners: ReadonlyMap<string, ReadonlyArray<string>> = new Map(),
 ): ReadonlySet<string> => {
   // The reverse edges: what names a name of a module, and what loads a module.
   const loaders = new Map<string, Array<string>>()
@@ -538,6 +555,8 @@ export const reach = (
     const { file, name } = item
     const users = [...(dynamic.get(file) ?? []), ...(dynamic.get("?") ?? [])]
     for (const user of users) markUnit(user.file, user.unit)
+    // A module that runs it by its path, as a test runs bun src/main.ts: whatever it runs, whole.
+    for (const runner of runners.get(file) ?? []) markWhole(runner)
     // A module that loads it but can't be read: what it uses of it isn't known.
     for (const loader of loaders.get(file) ?? []) {
       if (units.get(loader) === undefined) markWhole(loader)

@@ -83,6 +83,17 @@ describe("unitsOf", () => {
     ])
   })
 
+  test("ends a function's or a class's declaration before a statement that starts ( or [", () => {
+    const source = [
+      "export function f() {\n  return 1\n}",
+      "(async () => console.log(2))()",
+      "export class A {\n  x = 1\n}",
+      "for (const n of [1, 3]) console.log(n)",
+      "if (f()) {\n  run()\n} else {\n  stop()\n}",
+    ].join("\n")
+    expect(namesOf(source)).toEqual([["f"], "load", ["A"], "load", "load"])
+  })
+
   test("reads the modules a statement imports dynamically, and no method named import", () => {
     const units = read(
       'const a = () => import("./a.ts")\nconst b = require("./b.ts")\nconst c = form.import(x)\nconst d = import(name)',
@@ -163,6 +174,21 @@ describe("unitChanges", () => {
       ["b"],
     )
     expect(names(changeOf("export const a = 1", "export const a = 1\nconst c = 3"))).toEqual(["c"])
+  })
+
+  test("names a declaration whose template literal's text changed, a tagged one's too", () => {
+    // A ${ written apart, so that no string here holds one.
+    const message = (word: string) =>
+      ["export const f = (x: string) => `", word, " $", "{x} now`"].join("")
+    expect(changeOf(message("stopped"), message("ended"))).toEqual({
+      names: new Set(["f"]),
+      loads: false,
+    })
+    expect(names(changeOf("export const g = () => `a`", "export const g = () => `b`"))).toEqual([
+      "g",
+    ])
+    const raw = (end: string) => ["export const h = () => String.raw`a$", "{1}", end, "`"].join("")
+    expect(names(changeOf(raw("b"), raw("c")))).toEqual(["h"])
   })
 
   test("says what runs as the module loads changed", () => {
@@ -271,6 +297,20 @@ describe("testsFor, given the changed modules' texts before", () => {
       "test/ns.test.ts",
       "test/star.test.ts",
     ])
+  })
+
+  test("takes a test that runs an entry point by its path, whatever of it a change reaches", () => {
+    const run = {
+      "src/main.ts": 'import { c } from "./c.ts"\nif (import.meta.main) c()',
+      "src/c.ts": "export const c = () => 1\nexport const d = () => 2",
+      "test/binary.test.ts":
+        'test("runs", () => Bun.spawnSync(["bun", join("..", "src", "main.ts")]))',
+      "test/d.test.ts": 'import { d } from "../src/c.ts"\ntest("d", () => d())',
+    }
+    const picks = (old: string) =>
+      testsFor(["src/c.ts"], sources(run), existing(run), before({ "src/c.ts": old }))
+    expect(picks(run["src/c.ts"].replace("() => 1", "() => 10"))).toEqual(["test/binary.test.ts"])
+    expect(picks(run["src/c.ts"].replace("() => 2", "() => 20"))).toEqual(["test/d.test.ts"])
   })
 
   test("takes a changed test file whatever changed in it", () => {
