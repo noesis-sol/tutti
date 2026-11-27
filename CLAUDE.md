@@ -83,12 +83,25 @@ TUTTI_LIVE=1 scripts/test.sh   # also the contract tests against the real Agent 
   `TUTTI_SLOW=1`: tutti runs it once at the end of a run, and CI and the release run it.
 - `scripts/check-own.sh` is `checks.own` in `.tutti/settings.json`, the check tutti's workers run
   on their own change: tsc, biome and shellcheck on the files changed since main, and the tests
-  that changed, import a changed module or name a changed file outside their imports
-  (`scripts/check-own.ts`; an `import type` or `export type … from` doesn't count, as Bun erases it
-  and tsc checks the types), and, when any file under src/ changed, those that read the whole of
+  that changed, use a declaration the change touches or name a changed file outside their imports
+  (`scripts/check-own.ts`), and, when any file under src/ changed, those that read the whole of
   src/ through `test/importGraph.ts` (`srcReaders`: the layering test, `test/layers.test.ts`), and,
   on any change, those that read every tracked file (`treeReaders`); a change to the project's
   setup runs `scripts/check.sh` whole.
+- The tests a change touches are picked by declaration, not by module
+  (`scripts/check-own-units.ts`): each changed module's text at the merge base and now, as Bun
+  runs it, gives the top-level declarations whose code changed and whether what runs as it loads
+  did. A test is touched when its describe and test calls name a changed declaration, through the
+  declarations that name it and the imports of it at any depth (a namespace import, a re-export,
+  `export *` and a dynamic `import()` too), or when it imports, at any depth, a module whose
+  loading changed. A change to one function of `test/harness.ts` runs the tests that call it, not
+  the 258 that import the harness; a comment or a type changes no declaration (tsc checks the
+  types). A file that isn't a module, a module deleted or one that can't be read so counts as
+  changed whole, every test importing it at any depth, as before. On the last 200 commits the
+  median selection of a commit of one or two modules went from 27% to 20% of the suite, the upper
+  quartile from 57% to 28%. The gate is weaker for it too: it leaves out a test that imports a
+  changed module but names none of what changed, which could catch a break only through what a
+  module computes as it loads (a registry filled at load) or code reached by a computed name.
   `TUTTI_SLOW=1` adds the slow tests, and does all the plain one does: when you want the slow
   suites, run `TUTTI_SLOW=1 scripts/check-own.sh` alone, not after the plain one.
 - A pass of `scripts/check-own.sh` stands for the next run in the same worktree: it keeps, under the

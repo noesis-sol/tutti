@@ -1,18 +1,33 @@
 // scripts/check-own.ts: picks the test files a change touches, for scripts/check-own.sh.
 //
-// A test file is touched when it changed, or when it reads a changed file: imports it, or a module
-// that imports it, at any depth, or names it by path outside its imports (a script it runs, a fixture
-// it reads): tests and their helpers only, as the product's own modules name paths of the projects
-// it runs in. Imports are read from the text, not resolved by Bun, so a deleted module still counts
-// for the files that import it. A type-only statement (import type … from, export type … from)
-// doesn't count: Bun erases it, so the test runs the same whatever the module holds, and a type
-// error a change causes in a test is tsc's to find, which check-own.sh runs on the whole project
-// when TypeScript changed. import { type X } … still counts, as verbatimModuleSyntax keeps it as a
-// side-effect import. A change to the test runner (scripts/test.ts) or its preload
-// (test/warm-up.ts) touches every test. A change to any file under src/ touches the test helpers
-// that read the whole of src/ rather than import it (srcReaders: test/importGraph.ts, which the
-// layering and cycle checks read), and so the tests that import them. A change to any file at all
-// touches the tests that read every tracked file (treeReaders: test/no-orchestra.test.ts).
+// A test file is touched when it changed, or when what it runs uses what changed: a declaration
+// that changed in a module it imports, at any depth, or the loading of a module it imports. Given
+// the commit the change is since (--base), a changed module counts by its top-level declarations
+// (scripts/check-own-units.ts): read as Bun runs it, before and after, the names whose code changed,
+// and whether what runs as it loads did. A changed name reaches what names it: the declarations of
+// its module whose code holds it, the imports of it in other modules (a namespace import, a
+// re-export and export * too) and the code that imports its module dynamically, and so on up to a
+// test's describe and test calls; a change to what runs as a module loads reaches every module that
+// imports it, at any depth. So a change to one function of test/harness.ts takes the tests that call
+// it, or call what calls it, and not every test that imports the harness. A change to a comment or a
+// type alone touches no test but the changed ones: Bun erases both, and a type error is tsc's to
+// find, which check-own.sh runs on the whole project when TypeScript changed. A module new since
+// counts every name it declares. Any other changed file, a module deleted, one that can't be read so,
+// or any change without --base, counts as changed whole, touching every test that imports it at any
+// depth, as the module-level rule did. The rule may leave out a test that only a module's load
+// reaches another way: a declaration whose value, computed as its module loads, changes state that
+// other code reads (a registry filled at load), or code a test reaches only through a computed
+// name. The full check runs every test. Imports are read from the text, not resolved by Bun, so a
+// deleted module still counts for the files that import it. A type-only statement (import type …
+// from, export type … from) doesn't count: Bun erases it. import { type X } … still counts, as
+// verbatimModuleSyntax keeps it as a side-effect import. A test also reads a changed file it names
+// by path outside its imports (a script it runs, a fixture it reads): tests and their helpers only,
+// as the product's own modules name paths of the projects it runs in. A change to the test runner
+// (scripts/test.ts) or its preload (test/warm-up.ts) touches every test. A change to any file under
+// src/ touches the test helpers that read the whole of src/ rather than import it (srcReaders:
+// test/importGraph.ts, which the layering and cycle checks read), and so the tests that import them.
+// A change to any file at all touches the tests that read every tracked file (treeReaders:
+// test/no-orchestra.test.ts).
 //
 // A pass stands for the next run in the same worktree (standOn): check-own.sh keeps, under the
 // worktree's own git dir, the tree its tests passed on (HEAD's with what isn't committed yet,
@@ -26,15 +41,17 @@
 // at the very tree being checked (standing): the merge check runs in the ticket's worktree, where
 // the worker's own passes are kept, and takes none of them as read but one of the tree it checks.
 //
-// Run as `bun scripts/check-own.ts <changed file>...`: it prints the test files to run, one a line,
-// or ALL for the whole suite, reading the repository's src/, test/ and scripts/ from the current
-// folder, after lines saying what it left out, which start with "check-own:" or "test:". It writes
-// the record should the run pass to <git dir>/tutti-check-own-next.json, which check-own.sh keeps
-// on a pass, and the earlier pass's tests it leaves out to tutti-check-own-unrun.json. After a
+// Run as `bun scripts/check-own.ts [--base <commit>] <changed file>...`: it prints the test files
+// to run, one a line, or ALL for the whole suite, reading the repository's src/, test/ and scripts/
+// from the current folder and the changed modules' texts at <commit> and at a pass's tree, after
+// lines saying what it left out, which start with "check-own:" or "test:". It writes the record
+// should the run pass to <git dir>/tutti-check-own-next.json, which check-own.sh keeps on a pass,
+// and the earlier pass's tests it leaves out to tutti-check-own-unrun.json. After a
 // failed test step, check-own.sh runs `bun scripts/check-own.ts --failed <file>`, the file the
 // files that passed, which scripts/test.ts wrote (TUTTI_CHECK_OWN_PASSED), to keep them.
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, normalize } from "node:path"
+import { type Change, noUnits, reach, type Units, unitChanges, unitsOf } from "./check-own-units.ts"
 
 /** Changes that touch every test. */
 export const wholeSuite: ReadonlyArray<string> = ["scripts/test.ts", "test/warm-up.ts"]
@@ -137,10 +154,8 @@ const importersOf = (
   exists: (file: string) => boolean,
 ): ReadonlyMap<string, ReadonlyArray<string>> => {
   const importers = new Map<string, Array<string>>()
-  for (const [file, source] of sources) {
-    for (const specifier of specifiers(source)) {
-      const target = resolveSpecifier(file, specifier, exists)
-      if (target === undefined) continue
+  for (const [file, targets] of importsOf(sources, exists)) {
+    for (const target of targets) {
       const list = importers.get(target)
       if (list === undefined) importers.set(target, [file])
       else list.push(file)
@@ -149,43 +164,93 @@ const importersOf = (
   return importers
 }
 
+/** The modules each module of `sources` imports, re-exports or requires, by its path. */
+const importsOf = (
+  sources: ReadonlyMap<string, string>,
+  exists: (file: string) => boolean,
+): ReadonlyMap<string, ReadonlyArray<string>> =>
+  new Map(
+    [...sources].map(([file, source]) => [
+      file,
+      specifiers(source).flatMap((specifier) => {
+        const target = resolveSpecifier(file, specifier, exists)
+        return target === undefined ? [] : [target]
+      }),
+    ]),
+  )
+
+/** Each module's units (scripts/check-own-units.ts), kept for each map of sources read. */
+const unitsKept = new WeakMap<ReadonlyMap<string, string>, ReadonlyMap<string, Units | undefined>>()
+
+const unitsOfAll = (
+  sources: ReadonlyMap<string, string>,
+): ReadonlyMap<string, Units | undefined> => {
+  const kept = unitsKept.get(sources)
+  if (kept !== undefined) return kept
+  const units = new Map(
+    [...sources]
+      .filter(([file]) => isModule(file))
+      .map(([file, text]) => [file, unitsOf(file, text)] as const),
+  )
+  unitsKept.set(sources, units)
+  return units
+}
+
+/**
+ * A changed file's change: its declarations' (unitChanges) for a module whose text before is
+ * known, `before` its text there, undefined for a module new since; whole for a module deleted, any
+ * other file, or a module whose text before isn't known (`before` not given).
+ */
+const changeOf = (
+  file: string,
+  sources: ReadonlyMap<string, string>,
+  before: ((file: string) => string | undefined) | undefined,
+): Change => {
+  const now = sources.get(file)
+  if (before === undefined || !isModule(file) || now === undefined) return "whole"
+  const old = before(file)
+  return unitChanges(old === undefined ? noUnits : unitsOf(file, old), unitsOf(file, now))
+}
+
 /**
  * The test files a change touches, sorted, or "all" for the whole suite. `sources` holds the text of
  * every module that may import or name another (src/, test/, scripts/), by repository-relative path.
+ * `before` gives a changed module's text before the change, undefined for one new since: with it, a
+ * changed module counts by the declarations that changed in it (scripts/check-own-units.ts), and a
+ * test is touched when what it runs names them, through its imports; without it, or for a file it
+ * can't read so, every test that imports the file at any depth is touched.
  */
 export const testsFor = (
   changed: ReadonlyArray<string>,
   sources: ReadonlyMap<string, string>,
   exists: (file: string) => boolean,
+  before?: (file: string) => string | undefined,
 ): ReadonlyArray<string> | "all" => {
   if (changed.some((file) => wholeSuite.includes(file))) return "all"
-  const importers = importersOf(sources, exists)
-  const touched = new Set<string>()
-  const queue: Array<string> = []
-  const touch = (file: string) => {
-    if (touched.has(file)) return
-    touched.add(file)
-    queue.push(file)
-  }
+  const changes = new Map<string, Change>()
   const testTexts = [...sources]
     .filter(([source]) => source.startsWith("test/"))
     .map(([source, text]) => [source, withoutImports(text)] as const)
   for (const file of changed) {
-    touch(file)
+    changes.set(file, changeOf(file, sources, before))
     const mentions = pathMentions(file)
     for (const [source, text] of testTexts) {
-      if (mentions.some((mention) => text.includes(mention))) touch(source)
+      if (mentions.some((mention) => text.includes(mention))) changes.set(source, "whole")
     }
   }
   if (changed.some((file) => file.startsWith("src/"))) {
-    for (const reader of srcReaders) touch(reader)
+    for (const reader of srcReaders) changes.set(reader, "whole")
   }
   if (changed.length > 0) {
-    for (const reader of treeReaders) touch(reader)
+    for (const reader of treeReaders) changes.set(reader, "whole")
   }
-  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
-    for (const importer of importers.get(file) ?? []) touch(importer)
-  }
+  const reached = reach(
+    changes,
+    unitsOfAll(sources),
+    importsOf(sources, exists),
+    (from, specifier) => resolveSpecifier(from, specifier, exists),
+  )
+  const touched = new Set([...reached, ...changed.filter(isTestFile)])
   return [...touched].filter((file) => isTestFile(file) && exists(file)).sort()
 }
 
@@ -441,6 +506,40 @@ const keepFailed = (gitDir: string, passedFile: string): boolean => {
   return true
 }
 
+/**
+ * The texts of `files` at a commit or tree, for testsFor's `before`: undefined for a file not there,
+ * or undefined as a whole where git can't read them (the revision unknown).
+ */
+export const textsAt = (
+  revision: string,
+  files: ReadonlyArray<string>,
+): ((file: string) => string | undefined) | undefined => {
+  const result = Bun.spawnSync(["git", "cat-file", "--batch"], {
+    stdin: new TextEncoder().encode(files.map((file) => `${revision}:${file}\n`).join("")),
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  if (result.exitCode !== 0) return undefined
+  const out = result.stdout
+  const texts = new Map<string, string>()
+  let at = 0
+  for (const file of files) {
+    const end = out.indexOf(10, at)
+    if (end === -1) return undefined
+    const header = out.subarray(at, end).toString()
+    at = end + 1
+    const blob = /^[0-9a-f]+ blob (\d+)$/.exec(header)
+    if (blob === null) {
+      if (header.endsWith(" missing")) continue
+      return undefined
+    }
+    const size = Number(blob[1])
+    texts.set(file, out.subarray(at, at + size).toString())
+    at += size + 1
+  }
+  return (file) => texts.get(file)
+}
+
 const pick = (): void => {
   const listed = Bun.spawnSync([
     "git",
@@ -456,7 +555,16 @@ const pick = (): void => {
     if (isModule(file) && existsSync(file)) sources.set(file, readFileSync(file, "utf8"))
   }
   const isFile = (file: string) => existsSync(file) && statSync(file).isFile()
-  const selection = testsFor(Bun.argv.slice(2), sources, isFile)
+  // check-own.sh names the commit the change is since, whose texts tell what changed in a module.
+  const base = Bun.argv[2] === "--base" ? Bun.argv[3] : undefined
+  const changedFiles = Bun.argv.slice(base === undefined ? 2 : 4)
+  const modulesOf = (files: ReadonlyArray<string>) => files.filter(isModule)
+  const selection = testsFor(
+    changedFiles,
+    sources,
+    isFile,
+    base === undefined ? undefined : textsAt(base, modulesOf(changedFiles)),
+  )
   const all = [...sources.keys()].filter((file) => isTestFile(file) && isFile(file)).sort()
   const mode = process.env.TUTTI_SLOW === "1" ? "slow" : "plain"
   const sameTreeOnly = process.env[sameTreeVariable] === "1"
@@ -487,7 +595,7 @@ const pick = (): void => {
     const changed = since.split("\n").filter((file) => file !== "")
     return changed.some((file) => setupFiles.includes(file))
       ? "all"
-      : testsFor(changed, sources, isFile)
+      : testsFor(changed, sources, isFile, textsAt(pass.tree, modulesOf(changed)))
   }
   const passes: Array<{
     readonly since: ReadonlyArray<string> | "all"

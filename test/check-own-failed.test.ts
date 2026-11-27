@@ -162,7 +162,7 @@ const project = () => {
     'echo "bunx $*"\nif [ "$1" = tsc ] && [ -f ../tsc-fails ]; then exit 2; fi',
   )
   mkdirSync(join(repo.dir, "scripts"))
-  for (const name of ["check-own.sh", "check-own.ts"]) {
+  for (const name of ["check-own.sh", "check-own.ts", "check-own-units.ts"]) {
     copyFileSync(resolve(import.meta.dir, "../scripts", name), join(repo.dir, "scripts", name))
   }
   chmodSync(join(repo.dir, "scripts", "check-own.sh"), 0o755)
@@ -174,9 +174,9 @@ const project = () => {
     "src/a.ts": "export const a = 1\n",
     "src/b.ts": "export const b = 2\n",
     "src/c.ts": "export const c = 3\n",
-    "test/a.test.ts": 'import { a } from "../src/a.ts"\n',
-    "test/b.test.ts": 'import { b } from "../src/b.ts"\n',
-    "test/c.test.ts": 'import { c } from "../src/c.ts"\n',
+    "test/a.test.ts": 'import { a } from "../src/a.ts"\nconsole.log(a)\n',
+    "test/b.test.ts": 'import { b } from "../src/b.ts"\nconsole.log(b)\n',
+    "test/c.test.ts": 'import { c } from "../src/c.ts"\nconsole.log(c)\n',
   })
   repo.git(["checkout", "--quiet", "-b", "work"])
   repo.commit("Change a, b and c", {
@@ -300,7 +300,7 @@ describe("scripts/check-own.sh after a run whose tests failed", () => {
     expect(kept("plain")).toEqual(["test/a.test.ts", "test/c.test.ts"])
     failing()
     writeFileSync(join(repo.dir, "..", "tsc-fails"), "")
-    repo.commit("Break the types", { "src/b.ts": "export const b: string = 2\n" })
+    repo.commit("Break the types", { "src/b.ts": "export const b: string = 21\n" })
     const failed = run()
     expect(failed.last).toBe("scripts/check-own.sh: FAIL in tsc (exit 2)")
     expect(failed.out).not.toContain("test.sh")

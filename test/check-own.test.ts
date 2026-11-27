@@ -1,5 +1,7 @@
 // scripts/check-own.sh, a worker's check of its own change (checks.own in .tutti/settings.json),
-// and scripts/check-own.ts, which picks the test files the change touches. The script runs in a
+// and scripts/check-own.ts, which picks the test files the change touches: here a changed module
+// counted whole, as testsFor counts one whose text before it isn't given, and through
+// check-own.sh, which gives it, by declaration (test/check-own-units.test.ts). The script runs in a
 // real git repository of its own in a temp folder, its steps stubbed: bunx on PATH (tsc, biome),
 // scripts/test.sh, scripts/check.sh and scripts/fetch-shellcheck.sh, each printing what it was given.
 import { describe, expect, test } from "bun:test"
@@ -201,7 +203,7 @@ const project = () => {
   const bin = join(repo.dir, "..", "bin")
   stub(join(bin, "bunx"), 'echo "bunx $*"')
   mkdirSync(join(repo.dir, "scripts"))
-  for (const name of ["check-own.sh", "check-own.ts"]) {
+  for (const name of ["check-own.sh", "check-own.ts", "check-own-units.ts"]) {
     copyFileSync(resolve(import.meta.dir, "../scripts", name), join(repo.dir, "scripts", name))
   }
   chmodSync(join(repo.dir, "scripts", "check-own.sh"), 0o755)
@@ -213,8 +215,8 @@ const project = () => {
     "package.json": "{}\n",
     "src/a.ts": "export const a = 1\n",
     "src/b.ts": "export const b = 2\n",
-    "test/a.test.ts": 'import { a } from "../src/a.ts"\n',
-    "test/b.test.ts": 'import { b } from "../src/b.ts"\n',
+    "test/a.test.ts": 'import { a } from "../src/a.ts"\nconsole.log(a)\n',
+    "test/b.test.ts": 'import { b } from "../src/b.ts"\nconsole.log(b)\n',
   })
   repo.git(["checkout", "--quiet", "-b", "work"])
   const tools = [process.execPath, which("git") ?? "/usr/bin/git"].map((tool) => dirname(tool))

@@ -1,6 +1,6 @@
 // scripts/check-fast.sh, tutti's merge check, runs scripts/check-own.sh on the ticket's branch
 // rebased onto main (tutti-jhqq): tsc, biome, shellcheck and only the test files the change since
-// main touches, saying how many; scripts/check.sh whole when the project's setup changed or there
+// main touches, those whose code uses a declaration it changed (tutti-u6kc), saying how many; scripts/check.sh whole when the project's setup changed or there
 // is no main. With TUTTI_OWN_SAME_TREE=1 it stands on no pass kept in the worktree but one at the
 // tree it checks (scripts/check-own.ts' standing). The scripts run in a real git repository of
 // their own in a temp folder, their steps stubbed as in test/check-own.test.ts.
@@ -53,7 +53,7 @@ const stub = (file: string, body: string) => {
   chmodSync(file, 0o755)
 }
 
-const scripts = ["check-fast.sh", "check-own.sh", "check-own.ts"]
+const scripts = ["check-fast.sh", "check-own.sh", "check-own.ts", "check-own-units.ts"]
 
 /**
  * A repository on main with the merge check's scripts and stubbed steps committed, and a branch
@@ -79,8 +79,8 @@ const project = () => {
     "package.json": "{}\n",
     "src/a.ts": "export const a = 1\n",
     "src/b.ts": "export const b = 2\n",
-    "test/a.test.ts": 'import { a } from "../src/a.ts"\n',
-    "test/b.test.ts": 'import { b } from "../src/b.ts"\n',
+    "test/a.test.ts": 'import { a } from "../src/a.ts"\nconsole.log(a)\n',
+    "test/b.test.ts": 'import { b } from "../src/b.ts"\nconsole.log(b)\n',
   })
   repo.git(["checkout", "--quiet", "-b", "work"])
   repo.commit("Change a", { "src/a.ts": "export const a = 10\n" })
@@ -128,6 +128,26 @@ describe("scripts/check-fast.sh", () => {
       expect(code).toBe(0)
     },
   )
+
+  slow.test("runs the tests that use the declarations the change touches, not its module's", () => {
+    const { repo, run, rebase } = project()
+    repo.git(["checkout", "--quiet", "main"])
+    repo.commit("Add d", {
+      "src/d.ts": "export const d1 = () => 1\nexport const d2 = () => 2\n",
+      "test/d1.test.ts": 'import { d1 } from "../src/d.ts"\nconsole.log(d1())\n',
+      "test/d2.test.ts": 'import { d2 } from "../src/d.ts"\nconsole.log(d2())\n',
+    })
+    repo.git(["checkout", "--quiet", "work"])
+    rebase()
+    repo.commit("Change d1", {
+      "src/d.ts": "export const d1 = () => 10\nexport const d2 = () => 2\n",
+    })
+    const { out, last } = run("check-fast.sh")
+    expect(out).toContain("test: running the 2 test files the change touches.")
+    expect(out).toContain("test.sh ./test/a.test.ts ./test/d1.test.ts\n")
+    expect(out).not.toContain("d2.test.ts")
+    expect(last).toBe("scripts/check-own.sh: PASS")
+  })
 
   slow.test("picks against main in an early check's checkout on no branch too", () => {
     const { repo, run, rebase } = project()

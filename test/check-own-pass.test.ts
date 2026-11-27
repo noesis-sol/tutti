@@ -125,7 +125,7 @@ const project = () => {
   const bin = join(repo.dir, "..", "bin")
   stub(join(bin, "bunx"), 'echo "bunx $*"')
   mkdirSync(join(repo.dir, "scripts"))
-  for (const name of ["check-own.sh", "check-own.ts"]) {
+  for (const name of ["check-own.sh", "check-own.ts", "check-own-units.ts"]) {
     copyFileSync(resolve(import.meta.dir, "../scripts", name), join(repo.dir, "scripts", name))
   }
   chmodSync(join(repo.dir, "scripts", "check-own.sh"), 0o755)
@@ -136,8 +136,8 @@ const project = () => {
     "package.json": "{}\n",
     "src/a.ts": "export const a = 1\n",
     "src/b.ts": "export const b = 2\n",
-    "test/a.test.ts": 'import { a } from "../src/a.ts"\n',
-    "test/b.test.ts": 'import { b } from "../src/b.ts"\n',
+    "test/a.test.ts": 'import { a } from "../src/a.ts"\nconsole.log(a)\n',
+    "test/b.test.ts": 'import { b } from "../src/b.ts"\nconsole.log(b)\n',
   })
   repo.git(["checkout", "--quiet", "-b", "work"])
   repo.commit("Change a and b", {

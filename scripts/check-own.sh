@@ -6,8 +6,10 @@
 #               or JSON file changed, deleted ones included
 #   biome:      bunx biome check on the changed files
 #   test:       scripts/test.sh on the test files the change touches (scripts/check-own.ts): those
-#               that changed, those that import a changed module at any depth or name a changed
-#               file, and, when any file under src/ changed, those that read the whole of src/
+#               that changed, those whose code uses a declaration that changed in a module they
+#               import at any depth (the module's text at the merge base, given as --base, against
+#               the worktree's), or a module whose loading changed, those that name a changed file,
+#               and, when any file under src/ changed, those that read the whole of src/
 #               (test/layers.test.ts); the slow suites too when TUTTI_SLOW=1. Those that passed in
 #               an earlier run in this worktree, and that nothing changed since touches, are left
 #               out: see below
@@ -135,7 +137,7 @@ step="test"
 echo "SUITE: test"
 if [ -n "$passed" ]; then rm -f "$passed"; fi
 # shellcheck disable=SC2086 # the changed files are repository paths, one a line
-picked=$(bun scripts/check-own.ts $changed)
+picked=$(bun scripts/check-own.ts --base "$base" $changed)
 # Its lines that say what it left out, then the test files or ALL.
 printf '%s\n' "$picked" | grep -E '^(check-own|test):' || true
 tests=$(printf '%s\n' "$picked" | grep -vE '^(check-own|test):' || true)

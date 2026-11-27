@@ -156,7 +156,7 @@ test("a is one", () => {
 const project = () => {
   const repo = makeRepo()
   mkdirSync(join(repo.dir, "scripts"))
-  for (const name of ["check-fast.sh", "check-own.sh", "check-own.ts", "check.sh"]) {
+  for (const name of ["check-fast.sh", "check-own.sh", "check-own.ts", "check-own-units.ts", "check.sh"]) {
     copyFileSync(join(checkout, "scripts", name), join(repo.dir, "scripts", name))
   }
   for (const name of ["check-fast.sh", "check-own.sh", "check.sh"]) {
