@@ -88,6 +88,8 @@ TUTTI_LIVE=1 scripts/test.sh   # also the contract tests against the real Agent 
   src/ through `test/importGraph.ts` (`srcReaders`: the layering test, `test/layers.test.ts`), and,
   on any change, those that read every tracked file (`treeReaders`); a change to the project's
   setup runs `scripts/check.sh` whole.
+  `TUTTI_SLOW=1` adds the slow tests, and does all the plain one does: when you want the slow
+  suites, run `TUTTI_SLOW=1 scripts/check-own.sh` alone, not after the plain one.
 - The tests a change touches are picked by declaration, not by module
   (`scripts/check-own-units.ts`): each changed module's text at the merge base and now, as Bun runs
   it, gives the top-level declarations whose code changed and whether what runs as it loads did. A
@@ -107,9 +109,7 @@ TUTTI_LIVE=1 scripts/test.sh   # also the contract tests against the real Agent 
   4% and 2% that rule missed (tests that run `src/main.ts` or a fixture script). What it leaves out
   is a test that imports a changed module but names none of what changed, which could catch a break
   only through what a module computes as it loads (a registry filled at load), code reached by a
-  computed name, or a script run by a path it computes. `TUTTI_SLOW=1` adds the slow tests, and does
-  all the plain one does: when you want the slow suites, run `TUTTI_SLOW=1 scripts/check-own.sh`
-  alone, not after the plain one.
+  computed name, or a script run by a path it computes.
 - A pass of `scripts/check-own.sh` stands for the next run in the same worktree: it keeps, under the
   worktree's git dir, the tree it ran on (uncommitted and untracked files included), its mode and
   the tests that passed, and the next run leaves out those of them that nothing changed since that
