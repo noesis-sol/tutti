@@ -102,11 +102,14 @@ TUTTI_LIVE=1 scripts/test.sh   # also the contract tests against the real Agent 
   before. On the last 200 commits, of those of one or two modules, 111 of 118 run under half the
   suite rather than 86, the upper quartile of the selection 33% rather than 57% (the median 26%
   rather than 27%); of three or more modules the median is 45% rather than 70%. The gate is weaker
-  for it too: it leaves out a test that imports a changed module but names none of what changed,
-  which could catch a break only through what a module computes as it loads (a registry filled at
-  load), code reached by a computed name, or a script run by a path it computes. `TUTTI_SLOW=1` adds
-  the slow tests, and does all the plain one does: when you want the slow suites, run `TUTTI_SLOW=1
-  scripts/check-own.sh` alone, not after the plain one.
+  for it too: of what the module-level rule picked, it leaves out a median 1% of the suite for a
+  commit of one or two modules (upper quartile 24%) and 24% for three or more, and it picks a median
+  4% and 2% that rule missed (tests that run `src/main.ts` or a fixture script). What it leaves out
+  is a test that imports a changed module but names none of what changed, which could catch a break
+  only through what a module computes as it loads (a registry filled at load), code reached by a
+  computed name, or a script run by a path it computes. `TUTTI_SLOW=1` adds the slow tests, and does
+  all the plain one does: when you want the slow suites, run `TUTTI_SLOW=1 scripts/check-own.sh`
+  alone, not after the plain one.
 - A pass of `scripts/check-own.sh` stands for the next run in the same worktree: it keeps, under the
   worktree's git dir, the tree it ran on (uncommitted and untracked files included), its mode and
   the tests that passed, and the next run leaves out those of them that nothing changed since that
