@@ -180,7 +180,8 @@ describe("testsFor", () => {
     }
     const picks = (changed: ReadonlyArray<string>) =>
       testsFor(changed, sources(named), existing(named))
-    expect(picks(["src/entries/a.ts"])).toEqual(["test/release.test.ts"])
+    // binary.test.ts runs src/main.ts, which imports the changed module.
+    expect(picks(["src/entries/a.ts"])).toEqual(["test/binary.test.ts", "test/release.test.ts"])
     expect(picks(["src/main.ts"])).toEqual(["test/binary.test.ts"])
     expect(picks(["test/fixtures/bd/ready.json"])).toEqual(["test/fixture.test.ts"])
   })

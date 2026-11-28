@@ -299,7 +299,7 @@ describe("testsFor, given the changed modules' texts before", () => {
     ])
   })
 
-  test("takes a test that runs an entry point by its path, whatever of it a change reaches", () => {
+  test("takes a test that runs src/main.ts by its path, whatever of it a change reaches", () => {
     const run = {
       "src/main.ts": 'import { c } from "./c.ts"\nif (import.meta.main) c()',
       "src/c.ts": "export const c = () => 1\nexport const d = () => 2",
@@ -311,6 +311,26 @@ describe("testsFor, given the changed modules' texts before", () => {
       testsFor(["src/c.ts"], sources(run), existing(run), before({ "src/c.ts": old }))
     expect(picks(run["src/c.ts"].replace("() => 1", "() => 10"))).toEqual(["test/binary.test.ts"])
     expect(picks(run["src/c.ts"].replace("() => 2", "() => 20"))).toEqual(["test/d.test.ts"])
+  })
+
+  test("takes a test that runs a fixture script by its path, which uses what changed", () => {
+    const run = {
+      "src/native/libc.ts": "export const libcPath = () => 1\nexport const other = () => 2",
+      "test/fixtures/libc/holder.ts":
+        'import { libcPath } from "../../../src/native/libc.ts"\nlibcPath()',
+      "test/libc.test.ts":
+        'test("holds", () => Bun.spawnSync(["bun", join(import.meta.dir, "fixtures", "libc", "holder.ts")]))',
+      "test/other.test.ts": '// runs nothing named holder.ts\ntest("other", () => 1)',
+    }
+    const old = run["src/native/libc.ts"].replace("() => 1", "() => 10")
+    expect(
+      testsFor(
+        ["src/native/libc.ts"],
+        sources(run),
+        existing(run),
+        before({ "src/native/libc.ts": old }),
+      ),
+    ).toEqual(["test/libc.test.ts"])
   })
 
   test("takes a changed test file whatever changed in it", () => {

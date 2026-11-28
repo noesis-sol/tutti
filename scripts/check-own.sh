@@ -8,8 +8,8 @@
 #   test:       scripts/test.sh on the test files the change touches (scripts/check-own.ts): those
 #               that changed, those whose code uses a declaration that changed in a module they
 #               import at any depth (the module's text at the merge base, given as --base, against
-#               the worktree's), or a module whose loading changed, or run by its path an entry
-#               point the change reaches (bun src/main.ts), those that name a changed file,
+#               the worktree's), or a module whose loading changed, or run by its path a module
+#               the change reaches (bun src/main.ts), those that name a changed file,
 #               and, when any file under src/ changed, those that read the whole of src/
 #               (test/layers.test.ts); the slow suites too when TUTTI_SLOW=1. Those that passed in
 #               an earlier run in this worktree, and that nothing changed since touches, are left

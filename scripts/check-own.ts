@@ -8,29 +8,29 @@
 // declarations of its module whose code holds it, the imports of it in other modules (a namespace
 // import, a re-export and export * too) and the code that imports its module dynamically, and so on
 // up to a test's describe and test calls; a change to what runs as a module loads reaches every
-// module that imports it, at any depth. A test or helper that runs an entry point by its path (a
-// module that checks import.meta.main, as a test runs bun src/main.ts) is reached whole by whatever
-// a change reaches of the entry point, as its code names none of what that runs (runnersOf). So a
-// change to one function of test/harness.ts takes the tests that call it, or call what calls it,
-// and not every test that imports the harness. A change to a comment or a type alone touches no
+// module that imports it, at any depth. A test or helper that names a module by its path outside
+// its imports, as one that runs bun src/main.ts or a fixture script does, is reached whole by
+// whatever a change reaches of that module, as its code names none of what that runs (runnersOf).
+// So a change to one function of test/harness.ts takes the tests that call it, or call what calls
+// it, and not every test that imports the harness. A change to a comment or a type alone touches no
 // test but the changed ones: Bun erases both, and a type error is tsc's to find, which check-own.sh
 // runs on the whole project when TypeScript changed. A module new since counts every name it
 // declares. Any other changed file, a module deleted, one that can't be read so, or any change
 // without --base, counts as changed whole, touching every test that imports it at any depth, as the
 // module-level rule did. The rule may leave out a test that only a module's load reaches another
 // way: a declaration whose value, computed as its module loads, changes state that other code reads
-// (a registry filled at load), or code a test reaches only through a computed name. The full check
-// runs every test. Imports are read from the text, not resolved by Bun, so a deleted module still
-// counts for the files that import it. A type-only statement (import type … from, export type …
-// from) doesn't count: Bun erases it. import { type X } … still counts, as verbatimModuleSyntax
-// keeps it as a side-effect import. A test also reads a changed file it names by path outside its
-// imports (a script it runs, a fixture it reads): tests and their helpers only, as the product's
-// own modules name paths of the projects it runs in. A change to the test runner (scripts/test.ts)
-// or its preload (test/warm-up.ts) touches every test. A change to any file under src/ touches the
-// test helpers that read the whole of src/ rather than import it (srcReaders: test/importGraph.ts,
-// which the layering and cycle checks read), and so the tests that import them. A change to any
-// file at all touches the tests that read every tracked file (treeReaders:
-// test/no-orchestra.test.ts).
+// (a registry filled at load), code a test reaches only through a computed name, or a script it
+// runs by a path it computes rather than names. The full check runs every test. Imports are read
+// from the text, not resolved by Bun, so a deleted module still counts for the files that import
+// it. A type-only statement (import type … from, export type … from) doesn't count: Bun erases it.
+// import { type X } … still counts, as verbatimModuleSyntax keeps it as a side-effect import. A
+// test also reads a changed file it names by path outside its imports (a script it runs, a fixture
+// it reads): tests and their helpers only, as the product's own modules name paths of the projects
+// it runs in. A change to the test runner (scripts/test.ts) or its preload (test/warm-up.ts)
+// touches every test. A change to any file under src/ touches the test helpers that read the whole
+// of src/ rather than import it (srcReaders: test/importGraph.ts, which the layering and cycle
+// checks read), and so the tests that import them. A change to any file at all touches the tests
+// that read every tracked file (treeReaders: test/no-orchestra.test.ts).
 //
 // A pass stands for the next run in the same worktree (standOn): check-own.sh keeps, under the
 // worktree's own git dir, the tree its tests passed on (HEAD's with what isn't committed yet,
@@ -200,26 +200,40 @@ const unitsOfAll = (
 }
 
 /**
- * The test files and helpers that run each entry point of `sources` (a module that checks
- * import.meta.main: src/main.ts, the scripts) by naming its path outside their imports, as a test
- * runs bun src/main.ts: what it runs isn't named in their code, so whatever a change reaches of the
- * entry point reaches them whole.
+ * The test files and helpers that run each module of `sources` by its path, naming the file (its
+ * path, or its parts as join's arguments) outside their imports, as a test runs bun src/main.ts or
+ * a fixture script: what it runs isn't named in their code, so whatever a change reaches of the
+ * module reaches them whole. A test that names a module it also imports counts too. The tests are
+ * looked for by the file's name first, so that each module isn't looked for in every test.
  */
 const runnersOf = (
   testTexts: ReadonlyArray<readonly [string, string]>,
   sources: ReadonlyMap<string, string>,
-): ReadonlyMap<string, ReadonlyArray<string>> =>
-  new Map(
-    [...sources]
-      .filter(([, text]) => text.includes("import.meta.main"))
-      .map(([entry]) => {
-        const mentions = pathMentions(entry)
-        const runners = testTexts.filter(([, text]) =>
-          mentions.some((mention) => text.includes(mention)),
-        )
-        return [entry, runners.map(([runner]) => runner)] as const
-      }),
-  )
+): ReadonlyMap<string, ReadonlyArray<string>> => {
+  const byName = new Map<string, Array<readonly [string, string]>>()
+  for (const [file, text] of testTexts) {
+    for (const name of new Set(text.match(/[\w.-]+\.(?:tsx?|m?js)\b/g) ?? [])) {
+      const list = byName.get(name)
+      if (list === undefined) byName.set(name, [[file, text]])
+      else list.push([file, text])
+    }
+  }
+  const runners = new Map<string, ReadonlyArray<string>>()
+  for (const module of sources.keys()) {
+    const named = byName.get(module.slice(module.lastIndexOf("/") + 1)) ?? []
+    // The file's own mentions, not its folders': a comment naming src/run runs nothing.
+    const mentions = pathMentions(module).slice(0, 2)
+    const found = named.filter(
+      ([runner, text]) => runner !== module && mentions.some((mention) => text.includes(mention)),
+    )
+    if (found.length > 0)
+      runners.set(
+        module,
+        found.map(([runner]) => runner),
+      )
+  }
+  return runners
+}
 
 /**
  * A changed file's change: its declarations' (unitChanges) for a module whose text before is

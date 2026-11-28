@@ -94,18 +94,19 @@ TUTTI_LIVE=1 scripts/test.sh   # also the contract tests against the real Agent 
   test is touched when its describe and test calls name a changed declaration, through the
   declarations that name it and the imports of it at any depth (a namespace import, a re-export,
   `export *` and a dynamic `import()` too), or when it imports, at any depth, a module whose loading
-  changed, or when it names by path an entry point (a module that checks `import.meta.main`:
-  `src/main.ts`, the scripts) that the change reaches at all, as a test that runs `bun src/main.ts`
-  does. A change to one function of `test/harness.ts` runs the tests that call it, not the 258 that
-  import the harness; a comment or a type changes no declaration (tsc checks the types). A file that
-  isn't a module, a module deleted or one that can't be read so counts as changed whole, every test
-  importing it at any depth, as before. On the last 200 commits the median selection of a commit of
-  one or two modules went from 27% to 23% of the suite, the upper quartile from 57% to 30%, and of
-  three or more from 70% to 43%. The gate is weaker for it too: it leaves out a test that imports a
-  changed module but names none of what changed, which could catch a break only through what a
-  module computes as it loads (a registry filled at load) or code reached by a computed name.
-  `TUTTI_SLOW=1` adds the slow tests, and does all the plain one does: when you want the slow
-  suites, run `TUTTI_SLOW=1 scripts/check-own.sh` alone, not after the plain one.
+  changed, or when it names by path, outside its imports, a module the change reaches at all, as a
+  test that runs `bun src/main.ts` or a fixture script does. A change to one function of
+  `test/harness.ts` runs the tests that call it, not the 258 that import the harness; a comment or a
+  type changes no declaration (tsc checks the types). A file that isn't a module, a module deleted
+  or one that can't be read so counts as changed whole, every test importing it at any depth, as
+  before. On the last 200 commits, of those of one or two modules, 111 of 118 run under half the
+  suite rather than 86, the upper quartile of the selection 33% rather than 57% (the median 26%
+  rather than 27%); of three or more modules the median is 45% rather than 70%. The gate is weaker
+  for it too: it leaves out a test that imports a changed module but names none of what changed,
+  which could catch a break only through what a module computes as it loads (a registry filled at
+  load), code reached by a computed name, or a script run by a path it computes. `TUTTI_SLOW=1` adds
+  the slow tests, and does all the plain one does: when you want the slow suites, run `TUTTI_SLOW=1
+  scripts/check-own.sh` alone, not after the plain one.
 - A pass of `scripts/check-own.sh` stands for the next run in the same worktree: it keeps, under the
   worktree's git dir, the tree it ran on (uncommitted and untracked files included), its mode and
   the tests that passed, and the next run leaves out those of them that nothing changed since that
