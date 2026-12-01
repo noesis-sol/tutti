@@ -136,7 +136,7 @@ export const later = (mark: string) =>
       "test/ok.test.ts": ok,
       "test/own.test.ts": stray("./own-helper.ts", "own"),
       "test/own-helper.ts": helper,
-      "test/shared.test.ts": stray("../src/helper.ts", "shared"),
+      "test/stray.test.ts": stray("../src/helper.ts", "shared"),
       "src/helper.ts": helper,
     })
     expect(err).toContain("# Unhandled error between tests")

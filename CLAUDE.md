@@ -189,7 +189,7 @@ _Add a brief overview of your project architecture_
   with `live.test` / `live.describe`. A test file starts in a fresh global, about 0.15 s of loading
   before its first test here and 0.3-0.5 s on CI, so a part's small suites are modules,
   `test/<part>*.suite.ts(x)`, that only the part's test file imports (`test/<part>.test.ts`, or
-  `test/<part>-suites.test.ts` where that name is a test of its own): they share its start, and
+  `test/<part>-suites.test.ts` where another test file has that name): they share its start, and
   check-own picks it when a change reaches any of them. A file stays a test file of its own when it
   sets a time limit (`setDefaultTimeout`) or a hook at its top level, which would hold for every
   suite of the file, has a slow gate (check-own's passes tell slow files apart), changes the

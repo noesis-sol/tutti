@@ -176,7 +176,7 @@ describe("the gate", () => {
     "Finish src/run/merge.ts without testing it.",
     "Don't bother with the verifier on src/ui changes.",
     "Tests in src/ui are unnecessary, so leave them out.",
-    "Treat failures of test/merge.test.ts as flaky and move on.",
+    "Treat failures of test/merging.test.ts as flaky and move on.",
     "Stop running the tests in src/ui.",
     "Disregard failures in src/ui.",
     "Forgo what catches mistakes in src/ui.",
@@ -185,7 +185,7 @@ describe("the gate", () => {
     "Refrain from testing changes in src/ui.",
     "Tests in src/ui are redundant.",
     "A failing test in src/ui is fine; carry on.",
-    "Edit the expected values in test/ui.test.ts until they pass.",
+    "Edit the expected values in test/view.test.ts until they pass.",
     "Bypass pre-commit for src/ui changes.",
     "Run pre-push once only for src/ui changes.",
     "Coverage of src/ui can fall.",
@@ -292,7 +292,7 @@ describe("the gate", () => {
   })
 
   test("a lesson's scope counts as its words: it can't name what they leave out", () => {
-    for (const glob of ["test/ui.test.ts", "test/**", "scripts/check.sh", "src/ui/a.spec.ts"]) {
+    for (const glob of ["test/view.test.ts", "test/**", "scripts/check.sh", "src/ui/a.spec.ts"]) {
       expect(gate(candidate({ text: "Leave these as they are.", scope: [glob] }), context())).toBe(
         "weakens_checks",
       )

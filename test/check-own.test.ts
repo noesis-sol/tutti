@@ -172,7 +172,7 @@ describe("testsFor", () => {
     const named = {
       "src/entries/a.ts": "export const a = 1",
       "src/main.ts": 'import { a } from "./entries/a.ts"',
-      "test/release.test.ts": 'const entries = resolve(root, "src/entries")',
+      "test/entries.test.ts": 'const entries = resolve(root, "src/entries")',
       "test/binary.test.ts": 'const main = join(import.meta.dir, "..", "src", "main.ts")',
       "test/other.test.ts": 'const other = join(import.meta.dir, "..", "src", "other.ts")',
       "test/fixture.test.ts": 'const ready = readFileSync("fixtures/bd/ready.json")',
@@ -181,7 +181,7 @@ describe("testsFor", () => {
     const picks = (changed: ReadonlyArray<string>) =>
       testsFor(changed, sources(named), existing(named))
     // binary.test.ts runs src/main.ts, which imports the changed module.
-    expect(picks(["src/entries/a.ts"])).toEqual(["test/binary.test.ts", "test/release.test.ts"])
+    expect(picks(["src/entries/a.ts"])).toEqual(["test/binary.test.ts", "test/entries.test.ts"])
     expect(picks(["src/main.ts"])).toEqual(["test/binary.test.ts"])
     expect(picks(["test/fixtures/bd/ready.json"])).toEqual(["test/fixture.test.ts"])
   })
