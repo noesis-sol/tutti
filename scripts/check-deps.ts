@@ -2,7 +2,7 @@
 //
 // A checkout whose node_modules was installed before a dependency bump runs the suites on the old
 // packages: the main checkout, which tutti's merges fast-forward but nobody reinstalls in, still had
-// OpenTUI 0.7.0 a week after the bump to 0.8.1, and ui-worker-view-range-shrink.test.tsx failed
+// OpenTUI 0.7.0 a week after the bump to 0.8.1, and ui-worker-view-range-shrink.suite.tsx failed
 // there on every run on the bug 0.8.0 fixed, passing everywhere else. So scripts/test.ts starts by
 // comparing each package bun.lock resolves with the one installed, and stops, naming the packages
 // and `bun install --frozen-lockfile`, when one differs. A package bun.lock has that isn't installed counts only when package.json names it: the

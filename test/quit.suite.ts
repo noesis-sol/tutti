@@ -116,7 +116,7 @@ interface Plan {
   ) => Effect.Effect<Outcome, never, Env | Scope.Scope>
 }
 
-/** A whole run on main, given a queue of requests to quit; as run.test.ts's runs. */
+/** A whole run on main, given a queue of requests to quit; as run.suite.ts's runs. */
 const quitting = (plan: Plan): Promise<Ran<Quit>> => {
   const repo = folder("repo")
   const root = folder("worktrees")

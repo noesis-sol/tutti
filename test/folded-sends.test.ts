@@ -63,7 +63,7 @@ import { workersIn } from "./workerEnv.ts"
 // machine: bun's 5 s default fails them when other checks run beside this one.
 setDefaultTimeout(30_000)
 
-// The reducer's events, as test/worker-state.test.ts has them.
+// The reducer's events, as test/worker-state.suite.ts has them.
 const sdk = (message: object): WorkerEvent =>
   WorkerEvent.Message({ session: "s", reading: read(message as unknown as SDKMessage) })
 const initEvent = sdk({ type: "system", subtype: "init", permissionMode: "auto", session_id: "s" })

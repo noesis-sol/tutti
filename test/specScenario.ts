@@ -1,5 +1,5 @@
 // A spec run's start with the scripted host playing the breakdown's session (§ 4.14), shared by
-// test/spec-run.test.ts and test/spec-early.test.ts: the breakdown's own tools are called as its
+// test/spec-run.suite.ts and test/spec-early.suite.ts: the breakdown's own tools are called as its
 // session would call them, found in the session's kind as the host recorded its start.
 import { createHash } from "node:crypto"
 import { mkdtempSync, realpathSync } from "node:fs"

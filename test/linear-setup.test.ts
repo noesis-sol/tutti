@@ -3,7 +3,7 @@
 // which one a status takes, shows the mapping and writes bd's linear.* keys and the settings' linear
 // block; run again, it changes nothing and says so. Without a key it writes nothing and says how to
 // get one. The key reaches no bd config, no file and no output. LinearApi's live layer, which sends
-// it to api.linear.app alone, is test/linear-api.test.ts'.
+// it to api.linear.app alone, is test/linear-api.suite.ts'.
 import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

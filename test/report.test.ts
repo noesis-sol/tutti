@@ -1,0 +1,12 @@
+// The report suites, in one test file so that they share one start (CLAUDE.md's Tests).
+import "./report-attention-cap.suite.ts"
+import "./report-budget.suite.ts"
+import "./report-defect.suite.ts"
+import "./report-evidence.suite.ts"
+import "./report-log-cap.suite.ts"
+import "./report-out-lazy.suite.ts"
+import "./report-plain.suite.ts"
+import "./report-print-fails.suite.ts"
+import "./report-reads-during-full-check.suite.ts"
+import "./report-tallies.suite.ts"
+import "./report.suite.ts"

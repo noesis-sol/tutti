@@ -68,6 +68,7 @@ bun src/main.ts             # run tutti from the checkout
 scripts/check.sh            # the project's check: tsc, biome, the tests, shellcheck
 scripts/test.sh             # the tests only (bun test; arguments go to bun test)
 scripts/test.sh test/<part>.test.ts   # one test file, while iterating (React's development build)
+scripts/test.sh ./test/<part>-<what>.suite.ts   # one of a part's suites alone (note the ./)
 TUTTI_SLOW=1 scripts/check.sh  # also the slow suites (real git); scripts/check-full.sh does this
 scripts/check-own.sh           # check.sh's steps on what the branch changed, and the tests it touches
 TUTTI_LIVE=1 scripts/test.sh   # also the contract tests against the real Agent SDK
@@ -183,9 +184,19 @@ _Add a brief overview of your project architecture_
 - **Errors** are tagged errors defined with `Schema.TaggedError`, not thrown exceptions.
 - **External commands** go through `effect/process` (`ChildProcess`), never `Bun.spawn` directly in
   `src/`.
-- **Tests** are in `test/<part>.test.ts`, one file per part, with `bun:test`. Mark slow tests (real
-  git) with `slow.test` / `slow.describe` from `test/gates.ts`, and contract tests against the real
-  Agent SDK with `live.test` / `live.describe`.
+- **Tests** are in `test/<part>.test.ts`, with `bun:test`. Mark slow tests (real git) with
+  `slow.test` / `slow.describe` from `test/gates.ts`, and contract tests against the real Agent SDK
+  with `live.test` / `live.describe`. A test file starts in a fresh global, about 0.15 s of loading
+  before its first test here and 0.3-0.5 s on CI, so a part's small suites are modules,
+  `test/<part>*.suite.ts(x)`, that only the part's test file imports (`test/<part>.test.ts`, or
+  `test/<part>-suites.test.ts` where that name is a test of its own): they share its start, and
+  check-own picks it when a change reaches any of them. A file stays a test file of its own when it
+  sets a time limit (`setDefaultTimeout`) or a hook at its top level, which would hold for every
+  suite of the file, has a slow gate (check-own's passes tell slow files apart), changes the
+  process's globals (`process.env`, `spyOn`, `setSystemTime`), or takes over a second. A part's
+  suites are merged only where the full check's saving beats what the merge checks lose (tutti-qw6e,
+  which merged 405 files into 74 and has the figures in its notes). A new test may start as a file
+  of its own.
 - **Tests' environment.** `scripts/test.sh` gives the suites a PATH without claude, bd, brew, tmux,
   herdr or cmux, none of the terminal's or a Claude Code session's variables, and `TUTTI_NOTIFY=0`,
   so no tutti a test spawns shows a desktop notification. Tests read it

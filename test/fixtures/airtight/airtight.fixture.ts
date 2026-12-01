@@ -1,7 +1,7 @@
 // A test that writes what the suites see of the machine to the file TUTTI_FIXTURE_AIRTIGHT names,
 // for test/airtight-env.test.ts: where the PATH finds each of the hidden tools and a few others,
 // where machineWhich finds the hidden ones, and the names of the variables set; and for
-// test/test-script.test.ts, TUTTI_NOTIFY's value. Not named *.test.ts, so bun test runs it only
+// test/test-script.suite.ts, TUTTI_NOTIFY's value. Not named *.test.ts, so bun test runs it only
 // when given its path.
 import { test } from "bun:test"
 import { writeFileSync } from "node:fs"

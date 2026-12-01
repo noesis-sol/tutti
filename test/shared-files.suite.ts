@@ -2,7 +2,7 @@
 // edits in place, as the features map, whose overlap holds no two tickets apart, though they stay
 // in their footprints and their worktrees both changing one still warns LIKELY_CONFLICT. tutti init
 // lists the features map create-check-suite writes as it files the test work. The init runs are
-// test/init-test-work-runners.test.ts's: a temp repository with a scripted form.
+// test/init-test-work-runners.suite.ts's: a temp repository with a scripted form.
 import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

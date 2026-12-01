@@ -1,5 +1,5 @@
 // The run after --feature, or New feature, has filed its epic (§ 4.10, src/run/feature.ts): scoped
-// to the epic, as --ticket <epic> scopes one. The interview that files it: interview.test.ts.
+// to the epic, as --ticket <epic> scopes one. The interview that files it: interview.suite.ts.
 import { describe, expect, test } from "bun:test"
 import { mkdtempSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"

@@ -17,7 +17,7 @@
 // model turns.
 //
 // Usage limits can't be reached on demand: test/fixtures/usage-limit/ holds their messages, and
-// test/usage-limit-fixtures.test.ts folds them through WorkerState.
+// test/usage-limit-fixtures.suite.ts folds them through WorkerState.
 
 import { expect } from "bun:test"
 import { randomBytes, randomUUID } from "node:crypto"

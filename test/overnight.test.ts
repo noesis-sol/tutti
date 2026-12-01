@@ -1,0 +1,10 @@
+// The overnight suites, in one test file so that they share one start (CLAUDE.md's Tests).
+import "./overnight-aside-forget.suite.ts"
+import "./overnight-checks.suite.ts"
+import "./overnight-deny.suite.ts"
+import "./overnight-flags.suite.ts"
+import "./overnight-machine.suite.ts"
+import "./overnight-preflight.suite.ts"
+import "./overnight-questions.suite.tsx"
+import "./overnight-resume.suite.ts"
+import "./overnight-steered-conflict.suite.ts"

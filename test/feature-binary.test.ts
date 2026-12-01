@@ -4,7 +4,7 @@
 // the feature is talked through in the Interview view, the request the breakdown's first message,
 // nothing asked first; without a terminal that shows it, the run ends with exit 2 and nothing
 // filed. --yes and TUTTI_YES, gone with the unattended feature run, are the startup checks'
-// problems (test/feature-retired.test.ts).
+// problems (test/feature-retired.suite.ts).
 import { afterEach, describe, expect, setDefaultTimeout } from "bun:test"
 import {
   existsSync,

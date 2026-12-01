@@ -2,7 +2,7 @@
 // claudeInChromeDefaultEnabled, cachedChromeExtensionInstalled or
 // hasCompletedClaudeInChromeOnboarding (read leniently), labelled as built into Claude Code; chosen
 // where it isn't set up, the question notes it and the summary cautions. Init runs in a temp
-// repository with a scripted form and machine, as test/init-skill-copy.test.ts has them.
+// repository with a scripted form and machine, as test/init-skill-copy.suite.ts has them.
 import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

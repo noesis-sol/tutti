@@ -3,7 +3,7 @@
 // one there is kept byte for byte; no test work is filed; the summary says so and the Next lines say
 // how to set the checks afterwards. With --check-fast or --check-full it is a setup problem, said
 // with the rest. The form's fourth option, "Not yet: leave them empty", does the same. Each runs
-// init in a temp repository with a scripted form, as test/init-checks.test.ts does.
+// init in a temp repository with a scripted form, as test/init-checks.suite.ts does.
 import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

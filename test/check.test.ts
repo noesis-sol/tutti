@@ -1,0 +1,12 @@
+// The check suites, in one test file so that they share one start (CLAUDE.md's Tests).
+import "./check-deps.suite.ts"
+import "./check-hand-back-hold.suite.ts"
+import "./check-log-guard.suite.ts"
+import "./check-not-run-reason.suite.ts"
+import "./check-note.suite.ts"
+import "./check-own-src-readers.suite.ts"
+import "./check-own-tree-readers.suite.ts"
+import "./check-own-type-imports.suite.ts"
+import "./check-passes-carried.suite.ts"
+import "./check-suite-skill-version.suite.ts"
+import "./check-wrote-handback.suite.ts"

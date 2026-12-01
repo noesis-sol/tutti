@@ -2,7 +2,7 @@
 // and a fake Claude Code (test/fixtures/fake-claude/claude.ts, behind --claude) on the PATH, so the
 // startup checks pass but for the problem a test makes. Its refusals, each exit 2 with its problem
 // on stderr: a dirty main checkout, and a second run while another holds the run lock
-// (test/fixtures/run-lock/holder.ts); the startup checks' other problems are test/startup.test.ts'. A signal before the run
+// (test/fixtures/run-lock/holder.ts); the startup checks' other problems are test/startup.suite.ts'. A signal before the run
 // starts interrupts the command (src/run/quit.ts's runMain): exit 130.
 import { afterEach, describe, expect, setDefaultTimeout } from "bun:test"
 import {

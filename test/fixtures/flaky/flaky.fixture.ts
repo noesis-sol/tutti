@@ -1,4 +1,4 @@
-// A test that fails on its first run and passes on every run after, for test/test-script.test.ts.
+// A test that fails on its first run and passes on every run after, for test/test-script.suite.ts.
 // Not named *.test.ts, so bun test runs it only when given its path.
 import { describe, expect, test } from "bun:test"
 import { countRun } from "./counter.ts"

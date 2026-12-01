@@ -1,6 +1,6 @@
 // The one reading of a git status the run's checks share: the tracked changes git won't rebase
 // over, the untracked files a check sees but a merge leaves out, and every change a worktree's
-// removal would lose. The main checkout's are in merge-untracked.test.ts.
+// removal would lose. The main checkout's are in merge-untracked.suite.ts.
 
 import { describe, expect, test } from "bun:test"
 import fc from "fast-check"

@@ -1,7 +1,7 @@
 // The live layers that read or drive the machine, run against fake commands in a folder of their
 // own that is the whole of the test's PATH, never the machine's: the load from ps, and sysctl and
 // vm_stat or /proc (liveLoad), the notifier (Notifier's layer), the clipboard (liveClipboard) and
-// the URL opener (liveUrlOpener). Their logic is tested through fakes in load.test.ts,
+// the URL opener (liveUrlOpener). Their logic is tested through fakes in load.suite.ts,
 // notifier.test.ts, clipboard.test.ts and open-url.test.tsx; this is the wiring to the machine.
 import { describe, expect, test } from "bun:test"
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"

@@ -1,7 +1,7 @@
 // tutti init run again files a test-work ticket whose earlier one is closed only where it wrote or
 // replaced a runner (§ 8.3): runners it left as they were are those
 // the closed ticket saw to. init runs in a temp repository with a scripted form, as
-// test/init-test-work-runners.test.ts does.
+// test/init-test-work-runners.suite.ts does.
 import { describe, expect, test } from "bun:test"
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

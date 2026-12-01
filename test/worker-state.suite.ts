@@ -247,7 +247,7 @@ describe("a finished task's report", () => {
       (w, event, n) => step(w, event, n * 60 * 60 * 1000),
       initial(),
     )
-    // Since the turns were over: tutti stops it after a while (test/left-tasks.test.ts).
+    // Since the turns were over: tutti stops it after a while (test/left-tasks.suite.ts).
     expect(worker.state).toEqual(
       WorkerState.Working({ doing: "working", tasksSince: 3 * 60 * 60 * 1000 }),
     )
@@ -543,7 +543,7 @@ describe("doing", () => {
   test.each([
     ["Bash", { command: "scripts/check-fast.sh" }, "testing"],
     ["Bash", { command: "cd /x && scripts/check-fast.sh 2>&1 | tail" }, "testing"],
-    ["Bash", { command: "bun test test/worker-state.test.ts" }, "testing"],
+    ["Bash", { command: "bun test test/worker-state.suite.ts" }, "testing"],
     ["Bash", { command: "go test ./..." }, "testing"],
     ["Bash", { command: "git status" }, "working"],
     ["Edit", { file_path: "a.ts" }, "editing"],

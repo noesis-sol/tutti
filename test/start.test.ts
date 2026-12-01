@@ -1,0 +1,10 @@
+// The start suites, in one test file so that they share one start (CLAUDE.md's Tests).
+import "./start-bd-calls.suite.ts"
+import "./start-deferred-free.suite.ts"
+import "./start-interrupt.suite.ts"
+import "./start-question-spec-lines.suite.ts"
+import "./start-quit-fresh.suite.ts"
+import "./start-scheme-notices.suite.ts"
+import "./start-session-saved.suite.ts"
+import "./start-settles-early-end.suite.ts"
+import "./start.suite.ts"

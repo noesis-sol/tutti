@@ -7,7 +7,7 @@
 // place; a short pane giving up the description's lines, then the box's blank line, then the one
 // above the box, then the box, line 1 then ending with the type and priority; a narrow pane
 // dropping line 1's parts in order; and the Interview view's blank line. The border's own narrow
-// steps and the colours are worker-view-ticket-box.test.tsx's.
+// steps and the colours are worker-view-ticket-box.suite.tsx's.
 
 import { describe, expect, test } from "bun:test"
 import { Effect } from "effect"

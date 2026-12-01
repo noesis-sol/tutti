@@ -1,7 +1,7 @@
 // tutti init with a copy of the create-check-suite skill already in the project (§ 8.3, § 6.3): the
 // same copy is kept as it is; one that differs is kept unless replacing it is chosen, which the
 // Checks step asks only then. Init runs in a temp repository with a scripted form and machine, as
-// test/init-checks.test.ts has them.
+// test/init-checks.suite.ts has them.
 import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

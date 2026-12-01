@@ -1,7 +1,7 @@
 // init's question of tickets at the same time (§ 8.3): options 1 to 4 and Custom…, which asks the
 // number, starting on the current setting's option, or on Custom… with the number filled in above
 // 4. Here the choices themselves and the line form (TERM=dumb); the renderer's are in
-// ui-init-form.test.tsx.
+// ui-init-form.suite.tsx.
 import { describe, expect, test } from "bun:test"
 import { PassThrough } from "node:stream"
 import { Effect, Exit } from "effect"

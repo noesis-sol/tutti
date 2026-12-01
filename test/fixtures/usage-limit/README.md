@@ -2,7 +2,7 @@
 
 A turn that ends on the account's usage limit (§ 4.12), one SDK message per line, as AgentHost's
 live layer reads them from the stream. The contract tests (`test/contract/sdk.test.ts`) can't
-reach a usage limit on demand, so these stand in for it. `test/usage-limit-fixtures.test.ts`
+reach a usage limit on demand, so these stand in for it. `test/usage-limit-fixtures.suite.ts`
 folds them through WorkerState.
 
 - `rejected.jsonl`: the limit as a subscription login meets it. A `rate_limit_event` with

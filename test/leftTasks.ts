@@ -1,5 +1,5 @@
 // A one-ticket scenario for the background tasks a worker leaves running as its turns end
-// (src/run/settle.ts' stopLeftTasks): test/left-tasks.test.ts and test/left-agents.test.ts.
+// (src/run/settle.ts' stopLeftTasks): test/left-tasks.suite.ts and test/left-agents.suite.ts.
 
 import { mkdtempSync, realpathSync } from "node:fs"
 import { tmpdir } from "node:os"

@@ -1,0 +1,10 @@
+// The schedule suites, in one test file so that they share one start (CLAUDE.md's Tests).
+import "./schedule-operations.suite.ts"
+import "./schedule-overlap-ended.suite.ts"
+import "./schedule-pick.suite.ts"
+import "./schedule-slot-freed.suite.ts"
+import "./schedule-solo-recheck-limit.suite.ts"
+import "./schedule-solo-recheck.suite.ts"
+import "./schedule-undeferred.suite.ts"
+import "./schedule-waiting-window.suite.ts"
+import "./schedule.suite.ts"

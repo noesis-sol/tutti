@@ -290,7 +290,7 @@ describe("activityHooks", () => {
     )
     expect(Object.keys(hooks).sort()).toEqual([...activityEvents].sort())
     for (const event of activityEvents) {
-      // PreToolUse has the verifier's matcher besides (test/verifier-foreground.test.ts).
+      // PreToolUse has the verifier's matcher besides (test/verifier-foreground.suite.ts).
       expect(hooks[event]).toHaveLength(event === "PreToolUse" ? 2 : 1)
       expect(hooks[event]?.[0]?.hooks).toHaveLength(1)
       expect(hooks[event]?.[0]?.matcher).toBeUndefined()

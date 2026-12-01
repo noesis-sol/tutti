@@ -4,8 +4,8 @@
 // and stderr reach the terminal. The rest runs the command in-process, over in-memory git: answer's
 // errors as the command prints them (src/answer/answer.ts), and the problems plan stops on
 // (src/plan/plan.ts' settingsProblem and beadsProblem). What the in-process tests of each command
-// already cover (test/attention-files.test.ts, test/plan-command.test.ts, test/requires.test.ts,
-// test/playbook-run.test.ts) isn't run again here.
+// already cover (test/attention-files.suite.ts, test/plan-command.suite.ts, test/requires.test.ts,
+// test/playbook-run.suite.ts) isn't run again here.
 import { describe, expect, setDefaultTimeout, test } from "bun:test"
 import {
   chmodSync,

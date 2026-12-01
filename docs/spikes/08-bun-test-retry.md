@@ -45,7 +45,7 @@ report.
 
 ## Tests
 
-- `test/test-script.test.ts` runs `scripts/test.sh` on the fixtures in `test/fixtures/flaky/`, each
+- `test/test-script.suite.ts` runs `scripts/test.sh` on the fixtures in `test/fixtures/flaky/`, each
   counting its runs in a counter file in a temp folder (`TUTTI_FIXTURE_COUNTER`):
   `flaky.fixture.ts` fails its first run, and the script prints its `FLAKY:` line and exits 0 after
   two runs; `broken.fixture.ts` fails both runs, and the script exits 1 with no `FLAKY:` line.

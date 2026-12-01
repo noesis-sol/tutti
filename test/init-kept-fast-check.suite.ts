@@ -2,7 +2,7 @@
 // that ends up on disk, not the one the checks chosen would write. 'Create from scratch' with a
 // check-fast.sh there that runs suites, kept (the default), writes a check-full.sh that runs it,
 // never `exit 0`. Each runs init in a temp repository with a scripted form, as
-// test/init-checks.test.ts does.
+// test/init-checks.suite.ts does.
 import { describe, expect, test } from "bun:test"
 import {
   chmodSync,

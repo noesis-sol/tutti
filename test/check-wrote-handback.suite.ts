@@ -2,7 +2,7 @@
 // worktree (checkWrote.ts' leftUntracked): a coverage report the project doesn't git-ignore, left
 // by the merge check that failed, by a check ahead of the ticket's turn, or by an earlier turn's.
 // The check would see them but the merge not bring them in, so a fix or resolution is refused for
-// an untracked file its worker left (handback-untracked.test.ts); one tutti's check left is tutti's
+// an untracked file its worker left (handback-untracked.suite.ts); one tutti's check left is tutti's
 // own, and doesn't count. Each scenario runs a merge queue with scripted workers and checks; a
 // worker commits its own paths alone (git commit --only), as a real one does, so what the check
 // wrote stays untracked.

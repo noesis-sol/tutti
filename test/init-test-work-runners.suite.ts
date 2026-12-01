@@ -2,7 +2,7 @@
 // (§ 8.3): 'create from scratch' with a check-fast.sh kept doesn't say the runners check nothing,
 // and the suites found with a runner kept don't say init wrote it from them. The runners are read
 // with readRunners; init runs in a temp repository with a scripted form, as
-// test/init-kept-fast-check.test.ts does.
+// test/init-kept-fast-check.suite.ts does.
 import { describe, expect, test } from "bun:test"
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"

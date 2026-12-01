@@ -42,7 +42,7 @@ const run = <A, E>(scripts: Readonly<Record<string, Script>>, effect: Effect.Eff
 
 const session = { sessionId: "s-1", cwd: "/work/t-1" }
 const working = WorkerState.Working({ doing: "working" })
-/** `state` without when only its tasks began to keep it Working (test/left-tasks.test.ts has that). */
+/** `state` without when only its tasks began to keep it Working (test/left-tasks.suite.ts has that). */
 const plain = (state: WorkerState): WorkerState =>
   state._tag === "Working" ? WorkerState.Working({ doing: state.doing }) : state
 const late =
