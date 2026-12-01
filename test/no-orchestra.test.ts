@@ -27,6 +27,7 @@ const allowed: ReadonlyArray<{ readonly files: ReadonlyArray<string>; readonly r
   {
     reason: "the import's tests and their fixture, an orchestra project",
     files: [
+      "test/import.test.ts",
       "test/import.suite.ts",
       "test/import-orchestra-keys.suite.ts",
       "test/import-permission-mode-unset.suite.ts",
