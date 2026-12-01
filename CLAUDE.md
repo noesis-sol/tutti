@@ -193,10 +193,11 @@ _Add a brief overview of your project architecture_
   check-own picks it when a change reaches any of them. A file stays a test file of its own when it
   sets a time limit (`setDefaultTimeout`) or a hook at its top level, which would hold for every
   suite of the file, has a slow gate (check-own's passes tell slow files apart), changes the
-  process's globals (`process.env`, `spyOn`, `setSystemTime`), or takes over a second. A part's
-  suites are merged only where the full check's saving beats what the merge checks lose (tutti-qw6e,
-  which merged 405 files into 74 and has the figures in its notes). A new test may start as a file
-  of its own.
+  process's globals (`process.env`, `spyOn`, `setSystemTime`), takes over a second, or is a test
+  check-own picks on any change (`test/check-own-tree-readers.test.ts`), which would bring its
+  part's suites to every merge check. A part's suites are merged only where the full check's saving
+  beats what the merge checks lose (tutti-qw6e, which merged 404 files into 74 and has the figures
+  in its notes). A new test may start as a file of its own.
 - **Tests' environment.** `scripts/test.sh` gives the suites a PATH without claude, bd, brew, tmux,
   herdr or cmux, none of the terminal's or a Claude Code session's variables, and `TUTTI_NOTIFY=0`,
   so no tutti a test spawns shows a desktop notification. Tests read it
