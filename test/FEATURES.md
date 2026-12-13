@@ -177,6 +177,7 @@ below are the coverage report's uncovered lines at 368899e.
   `steer.test.ts`, `carry.suite.ts`, `attention*.test.ts`, `permission-denied.test.ts`,
   `mcp.test.ts`, `chrome.test.ts`, `unused-tools.test.ts`, `transcripts.test.ts`,
   `usage-limit*.test.ts`, `verifier-foreground.suite.ts`, `verifier-rounds.suite.ts`,
+  `test-writer.test.ts`,
   `prompt*.test.ts`, `own-check.test.ts`, `worktree-setup.test.ts`, `worktrees.test.ts`,
   `worker-reaper.test.ts`, `process-tree.test.ts`, `account.test.ts`, `organ-billing.suite.ts`,
   `account-probe.test.ts` (the login probe against `test/fixtures/fake-claude`),

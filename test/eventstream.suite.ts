@@ -456,6 +456,11 @@ const examples: { readonly [K in Kind]: ReadonlyArray<Extract<EventRecord, { kin
     { ...head, kind: "verifier", ticket: "a-1", detail: "ended", verdict: "fail" },
     { ...head, kind: "verifier", ticket: "a-1", detail: "unverified", commit: "4d5e6f7" },
   ],
+  test_writer: [
+    { ...head, kind: "test_writer", ticket: "a-1", detail: "began" },
+    { ...head, kind: "test_writer", ticket: "a-1", detail: "ended", outcome: "no_tests" },
+    { ...head, kind: "test_writer", ticket: "a-1", detail: "ended" },
+  ],
   score: [
     {
       ...head,
@@ -834,6 +839,7 @@ describe("the records", () => {
         ],
         ...["check", "turn", "organ", "ticket_end"],
         ...["verifier", "score", "score_update", "review", "audit", "reflection", "lesson_measure"],
+        "test_writer",
         "lesson_record",
         "auto_answered",
       ].sort(),

@@ -4,10 +4,12 @@ import { Effect } from "effect"
 import fc from "fast-check"
 import {
   activityHooks,
-  foregroundVerifier,
+  foregroundAgent,
+  foregroundAgents,
+  foregroundMatcher,
   type Hooks,
+  testWriterAgent,
   verifierAgent,
-  verifierMatcher,
 } from "../src/agent/hooks.ts"
 import type { TicketId } from "../src/services/Beads.ts"
 import { openFibers } from "./fibers.ts"
@@ -46,9 +48,9 @@ const verifierHooks = async () => {
 describe("the verifier's foreground hook", () => {
   test("is one PreToolUse callback with matcher Agent, after the activity one", async () => {
     const matchers = await verifierHooks()
-    expect(matchers).toEqual([verifierMatcher])
-    expect(verifierMatcher.matcher).toBe("Agent")
-    expect(verifierMatcher.hooks).toHaveLength(1)
+    expect(matchers).toEqual([foregroundMatcher])
+    expect(foregroundMatcher.matcher).toBe("Agent")
+    expect(foregroundMatcher.hooks).toHaveLength(1)
   })
 
   test("gives the verifier's Agent call run_in_background: false and keeps the rest", async () => {
@@ -65,7 +67,7 @@ describe("the verifier's foreground hook", () => {
 
   test("overrides a model's run_in_background: true", () => {
     expect(
-      foregroundVerifier(preToolUse("Agent", { ...verifierCall, run_in_background: true })),
+      foregroundAgent(preToolUse("Agent", { ...verifierCall, run_in_background: true })),
     ).toEqual({
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
@@ -75,19 +77,19 @@ describe("the verifier's foreground hook", () => {
   })
 
   test("sets no permission decision", () => {
-    const output = foregroundVerifier(preToolUse("Agent", verifierCall))
+    const output = foregroundAgent(preToolUse("Agent", verifierCall))
     expect(JSON.stringify(output)).not.toContain("permissionDecision")
     expect(output).not.toHaveProperty("decision")
   })
 
   test("gives {} for any other subagent, and for an Agent call that names none", () => {
     expect(
-      foregroundVerifier(preToolUse("Agent", { ...verifierCall, subagent_type: "Explore" })),
+      foregroundAgent(preToolUse("Agent", { ...verifierCall, subagent_type: "Explore" })),
     ).toEqual({})
     expect(
-      foregroundVerifier(preToolUse("Agent", { ...verifierCall, subagent_type: "Verifier" })),
+      foregroundAgent(preToolUse("Agent", { ...verifierCall, subagent_type: "Verifier" })),
     ).toEqual({})
-    expect(foregroundVerifier(preToolUse("Agent", { prompt: "go" }))).toEqual({})
+    expect(foregroundAgent(preToolUse("Agent", { prompt: "go" }))).toEqual({})
   })
 
   test("gives {} for another event or input it can't read", () => {
@@ -96,10 +98,10 @@ describe("the verifier's foreground hook", () => {
       hook_event_name: "PostToolUse",
       tool_response: {},
     } as HookInput
-    expect(foregroundVerifier(postToolUse)).toEqual({})
-    expect(foregroundVerifier(preToolUse("Agent", null))).toEqual({})
-    expect(foregroundVerifier(preToolUse("Agent", "verifier"))).toEqual({})
-    expect(foregroundVerifier(preToolUse("Agent", [verifierCall]))).toEqual({})
+    expect(foregroundAgent(postToolUse)).toEqual({})
+    expect(foregroundAgent(preToolUse("Agent", null))).toEqual({})
+    expect(foregroundAgent(preToolUse("Agent", "verifier"))).toEqual({})
+    expect(foregroundAgent(preToolUse("Agent", [verifierCall]))).toEqual({})
   })
 
   test("never fails, even on input that throws when read", () => {
@@ -111,7 +113,7 @@ describe("the verifier's foreground hook", () => {
         },
       },
     )
-    expect(foregroundVerifier(preToolUse("Agent", throwing))).toEqual({})
+    expect(foregroundAgent(preToolUse("Agent", throwing))).toEqual({})
   })
 
   test("returns at once", async () => {
@@ -125,7 +127,7 @@ describe("the verifier's foreground hook", () => {
     expect(result).not.toBe("timed out")
   })
 
-  test("any input gives updatedInput only for the verifier, and never throws", () => {
+  test("any input gives updatedInput only for the verifier and the test writer, never throwing", () => {
     fc.assert(
       fc.property(
         fc.constantFrom("PreToolUse", "PostToolUse", "SubagentStart"),
@@ -133,21 +135,25 @@ describe("the verifier's foreground hook", () => {
           fc.jsonValue(),
           fc.dictionary(fc.string(), fc.jsonValue()),
           fc.record({
-            subagent_type: fc.oneof(fc.constant(verifierAgent), fc.string(), fc.jsonValue()),
+            subagent_type: fc.oneof(
+              fc.constantFrom(verifierAgent, testWriterAgent),
+              fc.string(),
+              fc.jsonValue(),
+            ),
             run_in_background: fc.jsonValue(),
           }),
         ),
         (event, toolInput) => {
           const input = { ...preToolUse("Agent", toolInput), hook_event_name: event } as HookInput
-          const output = foregroundVerifier(input)
-          const verifier =
+          const output = foregroundAgent(input)
+          const foreground =
             event === "PreToolUse" &&
             typeof toolInput === "object" &&
             toolInput !== null &&
             !Array.isArray(toolInput) &&
-            (toolInput as { subagent_type?: unknown }).subagent_type === verifierAgent
+            foregroundAgents.includes((toolInput as { subagent_type?: unknown }).subagent_type)
           expect(output).toEqual(
-            verifier
+            foreground
               ? {
                   hookSpecificOutput: {
                     hookEventName: "PreToolUse",

@@ -15,7 +15,8 @@
 // usage-limit hold (§ 4.12). Each compaction a worker's PreCompact hook reports goes on one stream
 // for the run to count and log (§ 4.2). Each worker's verifier rounds, which its hooks show (hooks.ts), are
 // kept beside its state, for a ticket deferred with its last fix unverified (src/run/lastRound.ts),
-// and each round's begin goes on one stream too, for the early check (src/run/earlyCheck.ts). Each
+// and each round's begin goes on one stream too, for the early check (src/run/earlyCheck.ts); its
+// calls to the test writer are only recorded, as test_writer records, and start no early check. Each
 // test run of a worker's own, a testing Bash call its hooks show begin and end (hooks.ts'
 // testRunEvent), goes on one stream as well, for its card's bar (src/run/ownCheck.ts): a call still
 // running as its turn's result comes, or its session ends or gives way to another, ends there, not
@@ -61,7 +62,9 @@ import {
   noRounds,
   roundStep,
   TestRunEvent,
+  type TestWriterEvent,
   testRunEvent,
+  testWriterEvent,
   type VerifierRounds,
   verifierEvent,
 } from "./hooks.ts"
@@ -373,6 +376,8 @@ export interface WorkerEntry {
   readonly rounds: Ref.Ref<VerifierRounds>
   /** Its testing Bash calls begun and not yet ended, by tool use ID (TestRun). */
   readonly tests: Set<string>
+  /** Its calls to the test writer begun and not yet ended, by tool use ID (hooks.ts). */
+  readonly writers: Set<string>
   /** The worktree of its session now, where it is a worker's, for its test runs (TestRun). */
   readonly worktree: Ref.Ref<string | undefined>
 }
@@ -491,7 +496,8 @@ export const makeWorkers = (
     const log = yield* Log
     const usage = yield* Effect.serviceOption(UsageLimits)
     const spending = yield* Effect.serviceOption(Spending)
-    // The verifier rounds' records, for the tickets' scorecards (src/services/scorecard.ts).
+    // The verifier rounds' records, for the tickets' scorecards (src/services/scorecard.ts), and
+    // the test writer calls'.
     const events = yield* Effect.serviceOption(EventStream)
 
     const late = (ticket: TicketId) => {
@@ -521,6 +527,24 @@ export const makeWorkers = (
         (call) => tested(entry, TestRunEvent.Ended({ call, passed: false })),
         { discard: true },
       )
+
+    // The worker's test writer call `event`, recorded where it begins a call or ends one begun.
+    const wrote = (entry: WorkerEntry, event: TestWriterEvent): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        if (event._tag === "Began") {
+          if (entry.writers.has(event.call)) return
+          entry.writers.add(event.call)
+        } else if (!entry.writers.delete(event.call)) return
+        if (Option.isNone(events)) return
+        yield* events.value.emit({
+          kind: "test_writer",
+          ticket: entry.ticket,
+          detail: event._tag === "Began" ? "began" : "ended",
+          ...(event._tag === "Ended" && event.outcome !== undefined
+            ? { outcome: event.outcome }
+            : {}),
+        })
+      })
 
     const fold = (entry: WorkerEntry, event: WorkerEvent): Effect.Effect<void> =>
       Effect.gen(function* () {
@@ -558,6 +582,10 @@ export const makeWorkers = (
               })
             }
           }
+        }
+        if (event._tag === "Hook") {
+          const writer = testWriterEvent(event.input)
+          if (writer !== undefined) yield* wrote(entry, writer)
         }
         const now = yield* Clock.currentTimeMillis
         const before = yield* SubscriptionRef.get(entry.worker)
@@ -625,6 +653,7 @@ export const makeWorkers = (
           calls: new Map(),
           rounds: yield* Ref.make(noRounds),
           tests: new Set(),
+          writers: new Set(),
           worktree: yield* Ref.make(worktree),
         }
         // Counts its open requests into its state, until it is ended; it has counted the requests

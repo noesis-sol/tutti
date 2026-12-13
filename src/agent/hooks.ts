@@ -4,17 +4,22 @@
 // of the session's FiberSet (callbacks.ts), and never fails: an error inside one, thrown or failed, is logged and swallowed, so
 // that a hook never holds up the tool call.
 //
-// One more PreToolUse callback, matcher Agent, keeps the verifier in the foreground (§ 4.1): agents
-// the main thread launches run in the background by default, and neither an agent definition's
-// `background: false` nor CLAUDE_CODE_FORK_SUBAGENT=0 changes that. For a call whose
-// `subagent_type` is the verifier it returns `updatedInput`, the call's input with
+// One more PreToolUse callback, matcher Agent, keeps the verifier and the test writer in the
+// foreground (§ 4.1): agents the main thread launches run in the background by default, and neither
+// an agent definition's `background: false` nor CLAUDE_CODE_FORK_SUBAGENT=0 changes that. For a
+// call whose `subagent_type` is either it returns `updatedInput`, the call's input with
 // `run_in_background: false`, and {} for any other. It sets no permissionDecision, so canUseTool
 // and auto mode decide the call as before. It too returns at once and never fails.
 //
-// The verifier's Agent call shows a verifier round too (verifierEvent): its PreToolUse the round's
-// start, with the commits its prompt names, and its PostToolUse or PostToolUseFailure its end. The
-// host keeps each worker's rounds as it folds the activity (AgentHost.ts), so that a ticket deferred
-// after three rounds with its last fix unverified gets one more (src/run/lastRound.ts).
+// The verifier's Agent call shows a verifier round too (verifierEvent): its PreToolUse the
+// round's start, with the commits its prompt names, and its PostToolUse or PostToolUseFailure its
+// end. The host keeps each worker's rounds as it folds the activity (AgentHost.ts), so that a
+// ticket deferred after three rounds with its last fix unverified gets one more
+// (src/run/lastRound.ts).
+//
+// The test writer's Agent call shows a call of its own (testWriterEvent): its PreToolUse the call's
+// start and its PostToolUse or PostToolUseFailure its end, with the outcome its answer starts with.
+// It starts no early check and counts as no verifier round.
 //
 // A Bash call that is testing (WorkerState.ts' classify) shows a test run of the worker's own
 // (testRunEvent): its PreToolUse the run's start, with its command, and its PostToolUse,
@@ -29,7 +34,7 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk"
 import { Cause, Data, Effect, FiberSet, Predicate } from "effect"
 import type { TicketId } from "../services/Beads.ts"
-import type { verdicts } from "../services/events.ts"
+import type { testWriterOutcomes, verdicts } from "../services/events.ts"
 import type { SessionFibers } from "./callbacks.ts"
 import { classify } from "./WorkerState.ts"
 
@@ -47,15 +52,24 @@ export const activityEvents = [
 /** The verifier's subagent type: the name the worker prompt gives it (§ 4.11). */
 export const verifierAgent = "verifier"
 
+/** The test writer's subagent type: the name the worker prompt gives it. */
+export const testWriterAgent = "test-writer"
+
+/** The subagent types whose Agent calls run in the foreground, whatever the call asks (§ 4.1). */
+export const foregroundAgents: ReadonlyArray<unknown> = [verifierAgent, testWriterAgent]
+
 /**
- * What the verifier's PreToolUse callback returns for `input`: for an Agent call to the verifier,
- * its input with `run_in_background: false`; for anything else, or input it can't read, {}.
+ * What the foreground PreToolUse callback returns for `input`: for an Agent call to the verifier or
+ * the test writer, its input with `run_in_background: false`; for anything else, or input it can't
+ * read, {}.
  */
-export const foregroundVerifier = (input: HookInput): HookJSONOutput => {
+export const foregroundAgent = (input: HookInput): HookJSONOutput => {
   try {
     if (input.hook_event_name !== "PreToolUse") return {}
     const toolInput = input.tool_input
-    if (!Predicate.isObject(toolInput) || toolInput.subagent_type !== verifierAgent) return {}
+    if (!Predicate.isObject(toolInput) || !foregroundAgents.includes(toolInput.subagent_type)) {
+      return {}
+    }
     return {
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
@@ -89,22 +103,26 @@ export type Verdict = (typeof verdicts)[number]
 const verdictStart = /^[\s#*_>`]*(PASS|FAIL)(?![A-Za-z0-9_])/
 
 /**
+ * The text of a subagent's answer `response`, as its Agent call's PostToolUse gives it (the SDK's
+ * AgentOutput, its text in `content`, or the text itself); "" when it has none.
+ */
+const answerText = (response: unknown): string =>
+  typeof response === "string"
+    ? response
+    : Predicate.isObject(response) && Array.isArray(response.content)
+      ? response.content
+          .flatMap((block: unknown) =>
+            Predicate.isObject(block) && typeof block.text === "string" ? [block.text] : [],
+          )
+          .join("\n")
+      : ""
+
+/**
  * The verdict the verifier's answer `response` starts with, as its Agent call's PostToolUse gives
- * it (the SDK's AgentOutput, its text in `content`, or the text itself); undefined when its text
- * starts with neither PASS nor FAIL, or it has no text.
+ * it; undefined when its text starts with neither PASS nor FAIL, or it has no text.
  */
 export const verdictOf = (response: unknown): Verdict | undefined => {
-  const text =
-    typeof response === "string"
-      ? response
-      : Predicate.isObject(response) && Array.isArray(response.content)
-        ? response.content
-            .flatMap((block: unknown) =>
-              Predicate.isObject(block) && typeof block.text === "string" ? [block.text] : [],
-            )
-            .join("\n")
-        : ""
-  const found = verdictStart.exec(text)?.[1]
+  const found = verdictStart.exec(answerText(response))?.[1]
   return found === "PASS" ? "pass" : found === "FAIL" ? "fail" : undefined
 }
 
@@ -137,6 +155,67 @@ export const verifierEvent = (input: HookInput): VerifierEvent | undefined => {
     }
     const prompt = typeof toolInput.prompt === "string" ? toolInput.prompt : ""
     return VerifierEvent.Began({ call, commits: hashesIn(prompt) })
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A test writer's call as the worker's hooks show it: its Agent call `call` began, or ended, done
+ * or failed.
+ */
+export type TestWriterEvent = Data.TaggedEnum<{
+  Began: { readonly call: string }
+  /** `outcome`: what its answer starts with; absent where it starts with none, or it failed. */
+  Ended: { readonly call: string; readonly outcome?: TestWriterOutcome }
+}>
+
+export const TestWriterEvent = Data.taggedEnum<TestWriterEvent>()
+
+/** How a test writer's call ended, as its answer starts: TESTS, NO TESTS or STANDS. */
+export type TestWriterOutcome = (typeof testWriterOutcomes)[number]
+
+// The answer's first words: TESTS, NO TESTS or STANDS, in bold or a heading's, before a colon, a
+// dash or the end of the line.
+const outcomeStart = /^[\s#*_>`]*(TESTS|NO[ \t]+TESTS|STANDS)(?![A-Za-z0-9_])/
+
+/**
+ * The outcome the test writer's answer `response` starts with, as its Agent call's PostToolUse
+ * gives it; undefined when its text starts with none of TESTS, NO TESTS and STANDS, or it has none.
+ */
+export const outcomeOf = (response: unknown): TestWriterOutcome | undefined => {
+  const found = outcomeStart.exec(answerText(response))?.[1]
+  return found === undefined
+    ? undefined
+    : found === "TESTS"
+      ? "tests"
+      : found === "STANDS"
+        ? "stands"
+        : "no_tests"
+}
+
+/**
+ * The test writer's call `input` shows: a PreToolUse of an Agent call to the test writer begins
+ * one, its PostToolUse or PostToolUseFailure ends it; undefined for anything else, or input it
+ * can't read.
+ */
+export const testWriterEvent = (input: HookInput): TestWriterEvent | undefined => {
+  try {
+    if (
+      input.hook_event_name !== "PreToolUse" &&
+      input.hook_event_name !== "PostToolUse" &&
+      input.hook_event_name !== "PostToolUseFailure"
+    ) {
+      return undefined
+    }
+    const toolInput = input.tool_input
+    if (input.tool_name !== "Agent" || !Predicate.isObject(toolInput)) return undefined
+    if (toolInput.subagent_type !== testWriterAgent) return undefined
+    const call = input.tool_use_id
+    if (input.hook_event_name === "PreToolUse") return TestWriterEvent.Began({ call })
+    if (input.hook_event_name === "PostToolUseFailure") return TestWriterEvent.Ended({ call })
+    const outcome = outcomeOf(input.tool_response)
+    return TestWriterEvent.Ended(outcome === undefined ? { call } : { call, outcome })
   } catch {
     return undefined
   }
@@ -226,10 +305,10 @@ export const testRunEvent = (
   }
 }
 
-/** The verifier's PreToolUse callback, on Agent calls only. */
-export const verifierMatcher: HookCallbackMatcher = {
+/** The foreground PreToolUse callback, on Agent calls only. */
+export const foregroundMatcher: HookCallbackMatcher = {
   matcher: "Agent",
-  hooks: [async (input) => foregroundVerifier(input)],
+  hooks: [async (input) => foregroundAgent(input)],
 }
 
 /** The SDK's hooks option. */
@@ -249,7 +328,7 @@ export const hookFailed = (ticket: TicketId, event: string, cause: string): stri
 
 /**
  * The hook callbacks of `ticket`'s worker, recording to `recorder` in the current context as fibers
- * of the session's `fibers`, with the verifier's PreToolUse callback after its activity one. `warn`
+ * of the session's `fibers`, with the foreground PreToolUse callback after its activity one. `warn`
  * is told of a failure to record; Effect's logger is by default.
  */
 export const activityHooks = (
@@ -281,6 +360,6 @@ export const activityHooks = (
     const hooks: Hooks = Object.fromEntries(
       activityEvents.map((event) => [event, [{ hooks: [callback] }]]),
     )
-    hooks.PreToolUse?.push(verifierMatcher)
+    hooks.PreToolUse?.push(foregroundMatcher)
     return hooks
   })

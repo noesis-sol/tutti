@@ -674,6 +674,23 @@ export const Verifier = Schema.Struct({
   commit: optional(Schema.String),
 })
 
+/** Where a test writer's call is: begun or ended. */
+export const testWriterDetails = ["began", "ended"] as const
+
+/** How a test writer's call ended, as its answer starts: TESTS, NO TESTS or STANDS. */
+export const testWriterOutcomes = ["tests", "no_tests", "stands"] as const
+
+/**
+ * A worker's call to the test writer began or ended, as its hooks show its Agent call. tutti's own.
+ */
+export const TestWriter = Schema.Struct({
+  ...head("test_writer"),
+  ticket: Schema.String,
+  detail: Schema.Literals(testWriterDetails),
+  /** ended: the outcome its answer starts with; absent when it starts with none, or it failed. */
+  outcome: optional(Schema.Literals(testWriterOutcomes)),
+})
+
 /** A ticket's verifier rounds, as its scorecard counts them. */
 export const ScoreVerifier = Schema.Struct({
   /** The rounds begun. */
@@ -1199,6 +1216,7 @@ export const kinds = {
   organ: Organ,
   ticket_end: TicketEnd,
   verifier: Verifier,
+  test_writer: TestWriter,
   score: Score,
   score_update: ScoreUpdate,
   review: Review,
