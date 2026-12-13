@@ -218,6 +218,7 @@ describe("tutti init's worker prompt", () => {
   const found: ChecksAnswers = {
     checks: { kind: "found", fast: [unit], full: [typecheck], fileUntested: false },
     verifier: false,
+    testWriter: false,
   }
 
   test("lists each suite the scout found with its command for part of the project", async () => {
@@ -234,7 +235,7 @@ describe("tutti init's worker prompt", () => {
       { kind: "scratch" } as const,
       { kind: "manual", command: "make check" } as const,
     ]) {
-      const { prompt } = await initWith({ checks, verifier: false })
+      const { prompt } = await initWith({ checks, verifier: false, testWriter: false })
       expect(prompt).toBe(builtInWorkerPrompt)
     }
   })

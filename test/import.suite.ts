@@ -259,7 +259,7 @@ const scriptedForm = (yes: boolean) => {
         asked.push(questions)
         return {}
       }),
-    checks: () => Effect.succeed({ verifier: false }),
+    checks: () => Effect.succeed({ verifier: false, testWriter: false }),
     trust: () => Effect.succeed(false),
     import: (offer) =>
       Effect.sync(() => {
