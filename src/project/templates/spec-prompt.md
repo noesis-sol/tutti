@@ -232,7 +232,8 @@ and much of it may be built and merged by now. Update it for the change alone, a
     § "Sign-up") rather than restating them, the decisions it depends on, and the files and
     functions it changes;
 {{/if}}
-  - acceptance criteria: what must be true when it is done, the tests it adds or changes included;
+  - acceptance criteria: what must be true when it is done, the tests it adds or changes included,
+    written as Acceptance criteria says;
   - a type: task, feature, bug or chore;
   - a priority from 0 (critical) to 4 (backlog): what other work builds on comes first;
   - its files: the repository paths it changes, the new ones included; a new folder whose files you
@@ -247,6 +248,60 @@ and much of it may be built and merged by now. Update it for the change alone, a
   files, and so tells each worker where its ticket comes from.
 {{/if}}
 - No ticket asks anything, and none carries the label `human`: nobody will answer.
+
+## Acceptance criteria
+
+A ticket's acceptance criteria are what its worker tests its change against. They say what done
+means, so that the worker doesn't decide it from its own code, where a test fitted to the code
+begins. Write each ticket's criteria so:
+
+- **Numbered**: `1.`, `2.`, `3.`, one criterion each.
+- **Observable** from outside the code that implements it: an output, a line printed, a state left
+  behind, an error, never how the code does it.
+- **With its expected values**, where it has any: the exact text, number, limit or order, taken
+{{#if feature}}
+  from the feature's description or the user's answers, never made up. "It handles errors" or "it
+  is fast" carries no value: say which error and what it prints, or how fast.
+{{else}}
+  from the spec{{#if refine}} or the user's answers{{/if}}, never made up. "It handles errors" or "it is fast" carries no
+  value: say which error and what it prints, or how fast.
+{{/if}}
+- **With its failure cases**, on a line of its own under the criterion: `Failure cases:` and what
+  must be refused, left alone or fail, and its boundaries (an empty list, a limit just reached, a
+  file missing); or `Failure cases: none.` where it has none.
+- **Behaviour, never files**: a criterion names what the change does, not the files or functions it
+  changes, which go in the description and its files (see Tickets that run side by side).
+
+```
+1. Signing up with an email that has an account already answers 409 with `That email is taken.`
+   and creates no account.
+   Failure cases: the same email in other letter cases (`A@x.io` for `a@x.io`) is refused the
+   same way; a new email signs up.
+2. The sign-up form keeps what was typed when it is refused.
+   Failure cases: none.
+```
+
+A ticket that changes no behaviour (a refactor, a rename, docs) says so in its criteria:
+`No behaviour changes: the existing tests pass unchanged.`
+
+{{#if feature}}
+Where a criterion needs a value that neither the description nor the user's answers give (a limit,
+a message, a default, what happens at a boundary), ask the user for it in a round of the interview,
+rather than make one up: it changes what gets built.
+{{else}}
+{{#if refine}}
+Where a criterion needs a value that the spec doesn't give (a limit, a message, a default, what
+happens at a boundary), ask the user for it (see Questions), rather than make one up: it changes
+what gets built.
+{{else}}
+Where a criterion needs a value that the spec doesn't give (a limit, a message, a default, what
+happens at a boundary), nobody is there to ask, and the value is not yours to choose. Write the
+criterion without the value, and name the gap in the ticket's description, in a sentence starting
+`Gap:` that says which value is missing and that its worker asks the maintainer for it, with a
+question the way its rules say, rather than guess. Where a spec leaves only a choice open, not a
+value a criterion needs, see Choices the spec leaves open.
+{{/if}}
+{{/if}}
 {{#if not feature}}
 
 ## The environment first
@@ -430,7 +485,8 @@ ahead, and file nothing until they agree; if they change the plan, change it and
 
 Ask only where the spec leaves a decision open that changes what gets built, and that neither the
 spec nor the repository answers. The spec is mostly settled, so there are few such questions, often
-none: don't ask about what the spec says, nor to confirm a reading of it.
+none: don't ask about what the spec says, nor to confirm a reading of it. A value a ticket's
+criterion needs and the spec doesn't give is one (see Acceptance criteria).
 {{#if update}}
 In this update, ask only about the change: what the tree was filed for is settled.
 {{/if}}
