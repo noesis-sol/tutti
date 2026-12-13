@@ -646,6 +646,19 @@ export const verifierText = (
 }
 
 /**
+ * The test writer for a project built with `stack`, whose runners run `fast` and `full`, as
+ * verifierText fills in the verifier.
+ */
+export const testWriterText = (
+  _stack: ReadonlyArray<string>,
+  _fast: ReadonlyArray<string>,
+  _full: ReadonlyArray<string>,
+  _fullAlone = false,
+): string => {
+  throw new Error("not yet")
+}
+
+/**
  * The commands of the runner at `path` in `repo`, for the verifier: check-full's own, after
  * check-fast; and whether it runs another runner (check-full.sh, check-fast.sh first).
  */

@@ -16,6 +16,15 @@ export const skillText: string = skillTemplate
 /** The verifier subagent, from the project's top: committed, as a worktree has only that. */
 export const verifierPath = join(".claude", "agents", "verifier.md")
 
+/** The test-writer subagent, from the project's top: beside the verifier. */
+export const testWriterPath = join(".claude", "agents", "test-writer.md")
+
+/**
+ * The worker prompt's section that has workers have the test writer write a ticket's criteria
+ * tests: TICKET_ID filled in per ticket. It comes before the Verify section.
+ */
+export const testsSection = ""
+
 /** The worker prompt's section that has workers run the verifier: TICKET_ID filled in per ticket. */
 export const verifierSection = `
 ## Verify
@@ -41,6 +50,11 @@ export const verifierSection = `
 
 /** The worker prompt's line before its bullets on running each suite on part of the project. */
 export const suitesIntro = "  The suites, and how to run each on part of the project:\n"
+
+/** Whether a worker prompt has workers have the test writer write their criteria tests. */
+export const usesTestWriter = (_prompt: string): boolean => {
+  throw new Error("not yet")
+}
 
 /** Whether a worker prompt has workers run the verifier. */
 export const usesVerifier = (prompt: string): boolean => prompt.includes(verifierPath)

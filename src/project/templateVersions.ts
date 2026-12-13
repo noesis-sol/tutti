@@ -46,6 +46,9 @@ export interface TemplateChange {
 /** The heading of the worker prompt's section that runs the verifier. */
 export const verifyHeading = "Verify"
 
+/** The heading of the worker prompt's section that has the test writer write the criteria tests. */
+export const testsHeading = "Tests"
+
 /** The heading of the worker prompt's section on a ticket's criteria and its tests. */
 export const criteriaHeading = "Criteria"
 
@@ -230,6 +233,9 @@ export const verifierChanges: ReadonlyArray<TemplateChange> = [
     marker: "where it gives an earlier commit at which",
   },
 ]
+
+/** The changes to the test writer's template, test-writer.md. */
+export const testWriterChanges: ReadonlyArray<TemplateChange> = []
 
 /** The heading of the skill's section that gets the runners passing. */
 export const passingHeading = "4. Get the runners passing on main"
