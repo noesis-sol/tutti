@@ -2,7 +2,7 @@
 // runs. It asks what the flags don't answer through init's form, in the same words: the scout, "The
 // project's checks", the two checklists, "Also file tickets for untested areas?", the replace
 // questions for runners that are there and differ, then the setup command; none of the step's other
-// questions (the ticket prefix, the verifier). Without a terminal it asks nothing, and with no flag
+// questions (the ticket prefix, the verifier, the test writer). Without a terminal it asks nothing, and with no flag
 // either it says what it would need. Then, holding the run lock (`"init": true`, as init holds it),
 // it writes what init's Checks step writes, staged and put in together (./staged.ts), the settings
 // last, so that a failure or a cancel leaves the project as it was:
@@ -124,6 +124,7 @@ const checksWork = <R>(options: ChecksOptions<R>) =>
       setup: asked.setup,
       prefix: null,
       verifier: false,
+      testWriter: false,
     }
     const checked: ChecksAnswers =
       form !== null && asksChecks(questions) ? yield* form.checks(questions) : {}
@@ -156,6 +157,7 @@ const checksWork = <R>(options: ChecksOptions<R>) =>
         fromTemplates: {
           prompt: false,
           verifier: false,
+          testWriter: false,
           skill: skill.some((each) => (each.commit ?? []).length > 0),
         },
       })

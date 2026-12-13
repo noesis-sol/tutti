@@ -173,6 +173,7 @@ describe("the Checks step in lines", () => {
       setup: null,
       prefix: null,
       verifier: false,
+      testWriter: false,
     }
     const stream = new PassThrough()
     stream.end(typed)

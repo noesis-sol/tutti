@@ -104,6 +104,7 @@ describe("replacing the runners there", () => {
     setup: null,
     prefix: null,
     verifier: false,
+    testWriter: false,
   })
 
   const fastQuestion = "Replace scripts/check-fast.sh?"

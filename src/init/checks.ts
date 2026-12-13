@@ -10,10 +10,11 @@
 //                          is missing written checking nothing, one there kept, no ticket filed
 //
 // It also asks the setup command (offered for the lockfiles at the repository's top), the ticket
-// prefix and the verifier, a Claude Code subagent that checks each ticket's change in a fresh
-// context. Once the form is answered init writes the runners, and this part the rest: the skill
-// where test work needs it, the verifier and the worker prompt's section that runs it, and the
-// test-work tickets, labelled tutti-tests.
+// prefix, the verifier, a Claude Code subagent that checks each ticket's change in a fresh
+// context, and the test writer, one that writes each ticket's tests from its criteria before the
+// worker writes the code. Once the form is answered init writes the runners, and this part the
+// rest: the skill where test work needs it, the verifier and the test writer and the worker
+// prompt's sections that run them, and the test-work tickets, labelled tutti-tests.
 import { join } from "node:path"
 import { Duration, Effect, FileSystem, Option } from "effect"
 import { writeFileAtomic } from "../core/atomicFile.ts"
@@ -37,12 +38,16 @@ import {
   skillPath,
   skillText,
   suitesIntro,
+  testsSection,
+  testWriterPath,
+  usesTestWriter,
   usesVerifier,
   verifierPath,
   verifierSection,
 } from "../project/templateFiles.ts"
 import testWriterTemplate from "../project/templates/test-writer.md" with { type: "text" }
 import verifierTemplate from "../project/templates/verifier.md" with { type: "text" }
+import { verifyHeading } from "../project/templateVersions.ts"
 import { soloLabel, testWorkLabel } from "../run/solo.ts"
 import { Beads, beadsWhy, type TicketId } from "../services/Beads.ts"
 import { dollars, type Total } from "../services/OrganCost.ts"
@@ -104,6 +109,8 @@ export interface ChecksQuestions {
   readonly prefix: PrefixQuestion | null
   /** Whether to write the verifier. Offered as yes. */
   readonly verifier: boolean
+  /** Whether to write the test writer. Offered as yes. */
+  readonly testWriter: boolean
 }
 
 /** The choice of checks made. */
@@ -135,6 +142,7 @@ export interface ChecksAnswers {
   /** The ticket prefix: a new one, its rename confirmed. */
   readonly prefix?: string
   readonly verifier?: boolean
+  readonly testWriter?: boolean
 }
 
 /** Whether the Checks step asks anything. */
@@ -142,7 +150,8 @@ export const asksChecks = (questions: ChecksQuestions): boolean =>
   questions.checks !== null ||
   questions.setup !== null ||
   questions.prefix !== null ||
-  questions.verifier
+  questions.verifier ||
+  questions.testWriter
 
 // --- The scout's outcome ---
 
@@ -416,6 +425,10 @@ export const filesTestWork = (choice: ChecksChoice | undefined): boolean =>
 /** What the verifier question says, naming the stack the scout found. */
 export const verifierDescription = (stack: ReadonlyArray<string>): string =>
   `A subagent that checks each ticket's change against the ticket in a fresh context, before the worker closes it${stack.length === 0 ? "" : `, knowing the project is built with ${stack.join(", ")}`}. Each ticket then costs a subagent's run too.`
+
+/** What the test writer question says, naming the stack the scout found. */
+export const testWriterDescription = (stack: ReadonlyArray<string>): string =>
+  `A subagent that writes each ticket's tests from its acceptance criteria in a fresh context, before the worker writes the code, so that a misreading of the worker's is not in both${stack.length === 0 ? "" : `, knowing the project is built with ${stack.join(", ")}`}. Each ticket then costs a subagent's run too.`
 
 // --- The setup command ---
 
@@ -747,6 +760,68 @@ export const applyVerifier = (
         `${text === "" || text.endsWith("\n") ? text : `${text}\n`}${verifierSection}`,
       )
       did.push("the worker prompt has workers run it before they close a ticket")
+      commit.push(promptPath)
+    }
+    return [step(commit.length === 0 ? "kept" : "done", label, did.join("; "), commit)]
+  })
+
+/**
+ * `prompt`, a worker prompt, with the Tests section: before its Verify section where it has one,
+ * else at its end.
+ */
+export const withTestsSection = (prompt: string): string => {
+  const verify = `\n## ${verifyHeading}\n`
+  const at = prompt.indexOf(verify)
+  if (at >= 0) return `${prompt.slice(0, at)}${testsSection}${prompt.slice(at)}`
+  return `${prompt === "" || prompt.endsWith("\n") ? prompt : `${prompt}\n`}${testsSection}`
+}
+
+/**
+ * Writes the test writer where `consent` adds it, keeping one there, and puts the Tests section,
+ * which has workers call it, in the worker prompt at `promptPath` where it lacks one: before Verify.
+ * It runs once the prompt, the runners and the verifier are written. Its step; none where the test
+ * writer is neither chosen nor asked about.
+ */
+export const applyTestWriter = (
+  repo: string,
+  promptPath: string,
+  consent: Consent,
+  stack: ReadonlyArray<string>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const label = "test writer"
+    if (consent === "unasked") {
+      return [
+        step(
+          "kept",
+          label,
+          `not asked (no terminal): --test-writer writes ${testWriterPath}, a subagent that writes each ticket's tests from its criteria before the worker writes the code`,
+        ),
+      ]
+    }
+    if (!consent) return []
+    const did: Array<string> = []
+    const commit: Array<string> = []
+    const file = join(repo, testWriterPath)
+    if (yield* fs.exists(file)) {
+      did.push(`${testWriterPath} is there; left as it is`)
+    } else {
+      const text = yield* testWriterFor(repo, stack)
+      yield* fs.makeDirectory(join(file, ".."), { recursive: true })
+      yield* writeFileAtomic(file, text)
+      did.push(`wrote ${testWriterPath}`)
+      commit.push(testWriterPath)
+    }
+    const prompt = join(repo, promptPath)
+    const text = yield* fs.readFileString(prompt)
+    if (usesTestWriter(text)) {
+      did.push("the worker prompt calls it already")
+    } else {
+      yield* writeFileAtomic(prompt, withTestsSection(text))
+      did.push(
+        "the worker prompt has workers call it for a ticket's tests before they write the code",
+      )
       commit.push(promptPath)
     }
     return [step(commit.length === 0 ? "kept" : "done", label, did.join("; "), commit)]

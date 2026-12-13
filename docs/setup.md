@@ -161,6 +161,7 @@ It writes:
 scripts/check-fast.sh            committed: the merge check, run on every ticket before it merges
 scripts/check-full.sh            committed: every check, run once at the end of a run
 .claude/agents/verifier.md       committed, if you choose it: the verifier
+.claude/agents/test-writer.md    committed, if you choose it: the test writer
 .gitattributes                   committed, if you choose it: CHANGELOG.md merge=union
 README.md                        committed, where there is one: its section on what to install
 ```
@@ -252,6 +253,8 @@ lines; `Ctrl+D` cancels.
   has its tickets renamed to it (`bd rename-prefix`), after asking, and not while tickets have work
   under way.
 - **Add a verification step for workers?** See [The verifier](#the-verifier).
+- **Have a separate agent write each ticket's tests from its criteria?** Offered as yes. See
+  [The test writer](#the-test-writer).
 
 ### The flags
 
@@ -259,7 +262,7 @@ lines; `Ctrl+D` cancels.
 |---|---|
 | `--check-fast "<command>"` (`--check`) | the command `scripts/check-fast.sh` runs; `""` for a check that passes at once. Skips the scout |
 | `--check-full "<command>"` | the slower suites' command, which `scripts/check-full.sh` runs after `check-fast.sh`; `""` for none |
-| `--no-checks` | leave the checks for later, for a project with no code yet: no scout and no check question (the setup command, the ticket prefix and the verifier are still asked). A runner that is missing is written checking nothing; one there is kept as it is; no test work is filed. Not with `--check-fast` or `--check-full`. Set the checks later with [`tutti checks`](#setting-the-checks-again-tutti-checks) |
+| `--no-checks` | leave the checks for later, for a project with no code yet: no scout and no check question (the setup command, the ticket prefix, the verifier and the test writer are still asked). A runner that is missing is written checking nothing; one there is kept as it is; no test work is filed. Not with `--check-fast` or `--check-full`. Set the checks later with [`tutti checks`](#setting-the-checks-again-tutti-checks) |
 | `--check-fast-timeout 30m` (`--check-timeout`) | how long the merge check may run on a ticket |
 | `--check-full-timeout 60m` | how long the full check may run |
 | `--setup "<command>"` | the setup command; `""` for none |
@@ -270,11 +273,12 @@ lines; `Ctrl+D` cancels.
 | `--changelog-union[=false]` | add `CHANGELOG.md merge=union` to `.gitattributes`, or not |
 | `--install-beads[=false]` | install Beads where it is missing, or not |
 | `--verifier[=false]` | write the verifier, or not |
+| `--test-writer[=false]` | write the test writer, or not |
 | `--linear <team>`, `--linear=false` | sync tickets with this Linear team, by its key (`NOE`), as `tutti linear setup --team` does, each state the first of its type; or not, a block the settings hold kept |
 | `--prefix <name>` | the ticket prefix: lowercase letters, digits and hyphens, starting with a letter |
 | `--no-mouse` | leave the mouse to the terminal, for its own selection; the form takes keys only. Else the form takes clicks on its buttons and options, unless `"mouse": false` is in the [user config](#the-user-config) |
 | `--force` | replace `.tutti/worker-prompt.md` with the built-in template |
-| `--update` | take the changes to tutti's templates into the worker prompt, the verifier and the create-check-suite skill, and nothing else; [Keeping them up to date](#keeping-the-worker-prompt-and-the-verifier-up-to-date) |
+| `--update` | take the changes to tutti's templates into the worker prompt, the verifier, the test writer and the create-check-suite skill, and nothing else; [Keeping them up to date](#keeping-the-worker-prompt-and-the-verifier-up-to-date) |
 
 ### Setting the checks again: `tutti checks`
 
@@ -283,7 +287,7 @@ with no checks yet (`--no-checks`, or *Not yet: leave them empty*), or whose che
 Run it from the main checkout, between runs. It asks what init's Checks step asks, in the same form:
 the scout, **The project's checks** and its checklists, **Also file tickets for untested areas?**,
 whether to replace a runner that is there and differs, then the **Setup command** where `init`
-would ask it; not the ticket prefix or the verifier. It writes the runners, the create-check-suite
+would ask it; not the ticket prefix, the verifier or the test writer. It writes the runners, the create-check-suite
 skill where test work needs it, and the checks' settings (`checks.fast`, `checks.full`,
 `checks.setup`) together, so that a failure or `Esc` leaves the project as it was; files the test
 work `init` would; and ends with `init`'s summary: what changed, and the files to commit. A
@@ -520,10 +524,28 @@ holds rather than go round again. Each ticket then costs a
 subagent's run too. tutti runs the verifier in the foreground, whatever the worker asks for, so the
 worker's turn waits for its answer.
 
+## The test writer
+
+The test writer is a subagent, `.claude/agents/test-writer.md`, that writes a ticket's tests from its
+acceptance criteria in a fresh context, before the worker writes the code: given only the ticket's
+ID, it writes at least one test for each criterion and failure case, its expected values from the
+ticket, sees each fail for the missing behaviour, and commits them as `Criteria tests (<ticket>)`.
+A misreading of the worker's then isn't in both the tests and the code.
+
+`init` writes it when you choose it (or `--test-writer`), filled in with the project's stack and
+checks, as it does the verifier, and adds a `## Tests` section to the worker prompt, before
+`## Verify` where that is there: once a behaviour ticket's criteria are settled, the worker commits
+the seam (the names the tests need, with no behaviour), calls the test writer, implements until its
+tests pass, and never edits, skips or weakens one; a test it believes wrong goes back to the test
+writer. A file already there is kept as it is, and the question isn't asked again where it is there
+and the worker prompt calls it. Each ticket then costs a subagent's run too. tutti runs the test
+writer in the foreground, whatever the worker asks for.
+
 ## Keeping the worker prompt and the verifier up to date
 
-`init` writes `.tutti/worker-prompt.md`, `.claude/agents/verifier.md` and
-`.claude/skills/create-check-suite/SKILL.md` from tutti's templates, and from then on they are the
+`init` writes `.tutti/worker-prompt.md`, `.claude/agents/verifier.md`,
+`.claude/agents/test-writer.md` and `.claude/skills/create-check-suite/SKILL.md` from tutti's
+templates, and from then on they are the
 project's: `init` keeps them as they are. So that a project still hears of
 what tutti changes in its templates later, `.tutti/settings.json` records the version of each
 template its files came from (`"templates"`), as `init` writes them; a project set up before, or a
@@ -539,7 +561,8 @@ sections changed since and what changed in them:
 `init` says it too of the files it keeps. `tutti init --update` takes the changes: it rewrites only
 those sections from the templates, keeping the rest of each file, your own sections included (the
 worker prompt's lines on how to run each suite on part of the project among them), records the
-templates' versions in `.tutti/settings.json`, adds `"keep_awake": true` there where it has no
+templates' versions in `.tutti/settings.json`, adds neither the test writer nor its `## Tests`
+section to a project that didn't choose it, adds `"keep_awake": true` there where it has no
 `keep_awake`, prints the diff, and leaves the commit to you. A
 section it rewrote loses your edits in it: read the diff, and carry over what you want to keep.
 

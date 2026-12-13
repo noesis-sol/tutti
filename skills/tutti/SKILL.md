@@ -109,7 +109,9 @@ choice it left, so ask the user first and pass the answers as flags:
   user's call. In a repository without `.beads/`, init runs `bd init` itself; `bd init` commits the
   files it adds along with anything already staged, so check `git status` first.
 - `--verifier` / `--verifier=false`: a subagent that checks each ticket's change before its worker
-  closes it. `--prefix <name>`: the Beads ticket prefix.
+  closes it. `--test-writer` / `--test-writer=false`: a subagent that writes each ticket's tests
+  from its acceptance criteria before its worker writes the code. `--prefix <name>`: the Beads
+  ticket prefix.
 - `--force` replaces an existing `.tutti/worker-prompt.md` with the built-in template. Don't pass it
   without the user's say-so.
 

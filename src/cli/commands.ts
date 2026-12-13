@@ -727,6 +727,11 @@ export const initFlags = {
     "write .claude/agents/verifier.md, a subagent that checks each ticket's change against the ticket in a fresh context, and have the worker prompt run it before a worker closes its ticket (asked when omitted; =false declines)",
     { onOff: true },
   ),
+  testWriter: initFlag(
+    "test-writer",
+    "write .claude/agents/test-writer.md, a subagent that writes each ticket's tests from its acceptance criteria in a fresh context, and have the worker prompt call it before a worker writes the code (asked when omitted; =false declines)",
+    { onOff: true },
+  ),
   linear: initFlag(
     "linear",
     `sync tickets with this Linear team, by its key, such as NOE, as tutti linear setup --team does, with ${linearKeyVariable} in the environment; =false declines (asked when omitted, No selected; a linear block the settings hold is kept)`,
@@ -748,7 +753,7 @@ export const initFlags = {
   ),
   update: Flag.Boolean("update").pipe(
     Flag.withDescription(
-      "bring .tutti/worker-prompt.md, .claude/agents/verifier.md and the create-check-suite skill up to date with tutti's templates: rewrite only the sections the templates changed since they were written, keeping the rest of each file, record the templates' versions in .tutti/settings.json, and print the diff to commit; it asks nothing and takes no other flag",
+      "bring .tutti/worker-prompt.md, .claude/agents/verifier.md, .claude/agents/test-writer.md and the create-check-suite skill up to date with tutti's templates: rewrite only the sections the templates changed since they were written, keeping the rest of each file, record the templates' versions in .tutti/settings.json, and print the diff to commit; it asks nothing and takes no other flag",
     ),
     Flag.withDefault(false),
   ),
@@ -810,6 +815,7 @@ export const readInitFlags = (
     ...pick("changelogUnion", read("changelog-union", given.changelogUnion, onOff)),
     ...pick("installBeads", read("install-beads", given.installBeads, onOff)),
     ...pick("verifier", read("verifier", given.verifier, onOff)),
+    ...pick("testWriter", read("test-writer", given.testWriter, onOff)),
     ...pick("linear", read("linear", given.linear ?? Option.none(), linearTeam)),
     ...pick("prefix", read("prefix", given.prefix, asIs)),
     ...pick("checkFast", read("check-fast", given.checkFast, asIs)),
@@ -1369,6 +1375,7 @@ export const readChecksFlags = (
       changelogUnion: Option.none(),
       installBeads: Option.none(),
       verifier: Option.none(),
+      testWriter: Option.none(),
       prefix: Option.none(),
       noChecks: Option.none(),
       force: false,

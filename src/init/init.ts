@@ -17,8 +17,9 @@
 // worker prompt (./import.ts), which then stand in for the template's; the flags still win.
 //
 // The Checks step (checks.ts) chooses the runners' suites, after the scout, and asks the setup
-// command, the ticket prefix and the verifier; init then writes the create-check-suite skill and the
-// verifier where they are chosen, and files the test work. It writes the README's section on what
+// command, the ticket prefix, the verifier and the test writer; init then writes the
+// create-check-suite skill, the verifier and the test writer where they are chosen, and files the
+// test work. It writes the README's section on what
 // to install from the requires list, and keeps it in step (./requires.ts). Then it runs the login
 // probe, whose account, billing and permission mode its summary reports, and last it checks the
 // project's requirements as a run's start does, installing what it can.
@@ -59,7 +60,12 @@ import {
 } from "../project/runners.ts"
 import { schemeNotices } from "../project/scheme.ts"
 import { maxConcurrent, Settings, settingsFile } from "../project/settings.ts"
-import { usesVerifier, verifierPath } from "../project/templateFiles.ts"
+import {
+  testWriterPath,
+  usesTestWriter,
+  usesVerifier,
+  verifierPath,
+} from "../project/templateFiles.ts"
 import settingsTemplate from "../project/templates/settings.json" with { type: "json" }
 import gitignoreTemplate from "../project/templates/tutti-gitignore" with { type: "text" }
 import {
@@ -77,6 +83,7 @@ import { sanitizeLine } from "../text/sanitize.ts"
 import type { FormCancelled } from "../ui/questions.ts"
 import {
   applySkill,
+  applyTestWriter,
   applyVerifier,
   asksChecks,
   type ChecksAnswers,
@@ -162,6 +169,11 @@ export interface InitFlags {
   readonly setup?: string
   /** Write the verifier subagent, and have the worker prompt run it. */
   readonly verifier?: boolean
+  /**
+   * Write the test-writer subagent, and have the worker prompt call it for each ticket's tests
+   * before the code.
+   */
+  readonly testWriter?: boolean
   /** Sync tickets with this Linear team, by its key; false: don't. */
   readonly linear?: string | false
   /** Leave the mouse to the terminal: the form takes keys only (§ 7.3). */
@@ -169,7 +181,8 @@ export interface InitFlags {
   /** Replace an existing .tutti/worker-prompt.md with the template. */
   readonly force: boolean
   /**
-   * Bring the worker prompt, the verifier and the create-check-suite skill up to date with tutti's
+   * Bring the worker prompt, the verifier, the test writer and the create-check-suite skill up to
+   * date with tutti's
    * templates (./update.ts), and nothing else.
    */
   readonly update?: boolean
@@ -387,6 +400,7 @@ export interface SettingsChanges {
   readonly fromTemplates: {
     readonly prompt: boolean
     readonly verifier: boolean
+    readonly testWriter: boolean
     readonly skill: boolean
   }
 }
@@ -461,6 +475,10 @@ export const writeSettings = (
     if (changes.fromTemplates.verifier) {
       const templates = section(json, "templates")
       set(templates, "verifier", currentTemplates.verifier, "templates.verifier")
+    }
+    if (changes.fromTemplates.testWriter) {
+      const templates = section(json, "templates")
+      set(templates, "test_writer", currentTemplates.test_writer, "templates.test_writer")
     }
     if (changes.fromTemplates.skill) {
       const templates = section(json, "templates")
@@ -1088,6 +1106,11 @@ const initWork = <R>(options: InitOptions<R>) =>
       (yield* fs.exists(join(repo, verifierPath))) &&
       promptThere !== null &&
       usesVerifier(promptThere)
+    // The test writer likewise, where it is there and the prompt on disk calls it.
+    const testWriterInUse =
+      (yield* fs.exists(join(repo, testWriterPath))) &&
+      promptThere !== null &&
+      usesTestWriter(promptThere)
     const checksQuestions: ChecksQuestions = {
       checks: asked.checks,
       setup: asked.setup,
@@ -1099,6 +1122,7 @@ const initWork = <R>(options: InitOptions<R>) =>
           ? yield* prefixQuestion(machine, repo, located.onPath)
           : null,
       verifier: flags.verifier === undefined && !verifierInUse,
+      testWriter: flags.testWriter === undefined && !testWriterInUse,
     }
     const checked: ChecksAnswers =
       form !== null && asksChecks(checksQuestions) ? yield* form.checks(checksQuestions) : {}
@@ -1138,10 +1162,14 @@ const initWork = <R>(options: InitOptions<R>) =>
       flags.verifier === undefined && verifierInUse
         ? flags.force
         : consent(flags.verifier, checksQuestions.verifier, checked.verifier)
+    const testWriterConsent =
+      flags.testWriter === undefined && testWriterInUse
+        ? flags.force
+        : consent(flags.testWriter, checksQuestions.testWriter, checked.testWriter)
 
     /**
-     * The setup, planned as one group: the worker prompt, the runners, the skill and the verifier,
-     * the settings, the README's section, the .gitignore and the changelog's merge.
+     * The setup, planned as one group: the worker prompt, the runners, the skill, the verifier and
+     * the test writer, the settings, the README's section, the .gitignore and the changelog's merge.
      */
     const planSetup = Effect.gen(function* () {
       const steps: Array<Step> = []
@@ -1163,6 +1191,14 @@ const initWork = <R>(options: InitOptions<R>) =>
         checked.stack ?? [],
       )
       steps.push(...verifier)
+      // After the verifier: the Tests section goes before Verify.
+      const testWriter = yield* applyTestWriter(
+        repo,
+        workerPromptPath,
+        testWriterConsent,
+        checked.stack ?? [],
+      )
+      steps.push(...testWriter)
       // The features map the skill writes is a shared file: added as the test work is filed, and
       // where the project has one and its settings name no shared files yet.
       const map = yield* findFeaturesMap(repo)
@@ -1173,6 +1209,7 @@ const initWork = <R>(options: InitOptions<R>) =>
       const fromTemplates = {
         prompt: prompt.fromTemplate,
         verifier: verifier.some((each) => each.commit?.includes(verifierPath) === true),
+        testWriter: testWriter.some((each) => each.commit?.includes(testWriterPath) === true),
         skill: skill.some((each) => (each.commit ?? []).length > 0),
       }
       const written = yield* writeSettings(repo, existing, {

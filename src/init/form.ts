@@ -23,6 +23,7 @@ import {
   type ScoutResult,
   settleScout,
   suiteLabel,
+  testWriterDescription,
   verifierDescription,
 } from "./checks.ts"
 import { offerDescription } from "./import.ts"
@@ -426,6 +427,14 @@ export const initForm = (fields: Fields): InitForm => ({
           initial: true,
         })
         answers = { ...answers, verifier }
+      }
+      if (questions.testWriter) {
+        const testWriter = yield* fields.confirm({
+          question: "Have a separate agent write each ticket's tests from its criteria?",
+          description: testWriterDescription(stack),
+          initial: true,
+        })
+        answers = { ...answers, testWriter }
       }
       return answers
     }),

@@ -18,6 +18,7 @@ const texts: InitFlagTexts = {
   changelogUnion: none,
   installBeads: none,
   verifier: none,
+  testWriter: none,
   prefix: none,
   noMouse: none,
   noChecks: none,

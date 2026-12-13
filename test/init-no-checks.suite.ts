@@ -313,6 +313,7 @@ describe("the form's fourth option", () => {
       setup: null,
       prefix: null,
       verifier: false,
+      testWriter: false,
     }
     const answers = await Effect.runPromise(
       Effect.scoped(
@@ -370,6 +371,7 @@ describe("--no-checks beside --check-fast or --check-full", () => {
     changelogUnion: none,
     installBeads: none,
     verifier: none,
+    testWriter: none,
     prefix: none,
     noMouse: none,
     force: false,

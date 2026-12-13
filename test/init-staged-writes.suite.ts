@@ -175,12 +175,13 @@ const failureOf = <A, E>(exit: Exit.Exit<A, E>): E => {
   return reason.error
 }
 
-/** A first setup's flags: the runners given commands, and the verifier written. */
+/** A first setup's flags: the runners given commands, and the verifier and test writer written. */
 const firstFlags: InitFlags = {
   force: false,
   checkFast: "echo fast",
   checkFull: "echo full",
   verifier: true,
+  testWriter: true,
 }
 
 /** A second setup's: every file the first wrote replaced or changed. */
@@ -190,6 +191,7 @@ const secondFlags: InitFlags = {
   checkFast: "echo faster",
   checkFull: "echo fuller",
   verifier: true,
+  testWriter: true,
 }
 
 describe("init's setup written as one", () => {
@@ -203,6 +205,7 @@ describe("init's setup written as one", () => {
     const renames = counted.filter((each) => each.op === "rename")
     expect(renames.at(-1)?.path).toMatch(/^\.tutti\/\.settings\.json\.tutti-/)
     expect(existsSync(join(once.repo, ".tutti", "settings.json"))).toBe(true)
+    expect(existsSync(join(once.repo, ".claude", "agents", "test-writer.md"))).toBe(true)
 
     for (const [index, write] of counted.entries()) {
       const project = newProject()

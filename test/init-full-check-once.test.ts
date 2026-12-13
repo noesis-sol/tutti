@@ -276,6 +276,7 @@ describe("the form, in lines", () => {
     setup: null,
     prefix: null,
     verifier: false,
+    testWriter: false,
   })
 
   test("the defaults keep the project's own full runner, and tick the covering suite only", async () => {

@@ -413,6 +413,7 @@ describe("--no-mouse", () => {
         changelogUnion: Option.none(),
         installBeads: Option.none(),
         verifier: Option.none(),
+        testWriter: Option.none(),
         prefix: Option.none(),
         noMouse: text === "" ? Option.none() : Option.some(text),
         noChecks: Option.none(),

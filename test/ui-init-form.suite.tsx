@@ -84,6 +84,7 @@ const checks = (scout: Effect.Effect<Scouting, string>): ChecksQuestions => ({
   setup: null,
   prefix: null,
   verifier: true,
+  testWriter: false,
 })
 
 /** A frame's lines, their trailing blanks and the blank lines under them dropped. */

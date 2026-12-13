@@ -272,6 +272,7 @@ describe("--worker-model and --worker-effort", () => {
     installBeads: none,
     prefix: none,
     verifier: none,
+    testWriter: none,
     noMouse: none,
     noChecks: none,
     force: false,

@@ -737,12 +737,14 @@ describe("the Checks step in lines", () => {
     setup: { offer: "npm ci", lockfiles: ["package-lock.json"] },
     prefix: { current: "old", isNew: false, tickets: 3, example: "old-1", refusal: null },
     verifier: true,
+    testWriter: true,
   }
 
-  test("runs the scout, then asks the choice, the checklists, setup, prefix and verifier", async () => {
+  test("runs the scout, then asks the choice, the checklists, setup, prefix, verifier and test writer", async () => {
     // Enter for the choice the scout selects, both checklists' defaults and no untested areas;
-    // Enter for npm ci; a new prefix, its rename confirmed; the verifier declined.
-    const { exit, output } = await answerChecks("\n\n\nn\n\nnew\ny\nn\n", questions)
+    // Enter for npm ci; a new prefix, its rename confirmed; the verifier declined; the test writer
+    // as offered.
+    const { exit, output } = await answerChecks("\n\n\nn\n\nnew\ny\nn\n\n", questions)
     expect(Exit.isSuccess(exit) ? exit.value : String(exit)).toEqual({
       checks: {
         kind: "found",
@@ -770,6 +772,7 @@ describe("the Checks step in lines", () => {
       setup: "npm ci",
       prefix: "new",
       verifier: false,
+      testWriter: true,
     })
     expect(output).toContain("The scout found 2 suites.")
     expect(output).toContain("1. npm test  · unit tests · package.json:7")

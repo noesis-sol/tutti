@@ -122,7 +122,7 @@ const scriptedForm = (answers: WorkersAnswers = {}, trust = false) => {
         asked.push(questions)
         return answers
       }),
-    checks: () => Effect.succeed({ verifier: false }),
+    checks: () => Effect.succeed({ verifier: false, testWriter: false }),
     trust: (offer) =>
       Effect.sync(() => {
         offers.push(offer)
@@ -758,6 +758,7 @@ describe("init's flags and the line form's answers", () => {
     installBeads: Option.none<string>(),
     prefix: Option.none<string>(),
     verifier: Option.none<string>(),
+    testWriter: Option.none<string>(),
     noMouse: Option.none<string>(),
     noChecks: Option.none<string>(),
     force: false,
