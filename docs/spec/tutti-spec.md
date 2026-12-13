@@ -1871,7 +1871,7 @@ Plain JSON: no comments, which the example below doesn't need. It is defined wit
     "ticket_limit": "2h",
     "ask_user_question": true
   },
-  "templates": { "worker_prompt": 5, "verifier": 2, "check_suite_skill": 1 },
+  "templates": { "worker_prompt": 5, "verifier": 2, "test_writer": 1, "check_suite_skill": 1 },
   "organs": { "effort": null, "model": null, "triage": true, "review": true },
   "spec": { "timeout": "60m", "effort": "high" },
   "queue": { "exclude_types": ["epic"], "footprint": true, "shared_files": ["test/FEATURES.md"] },

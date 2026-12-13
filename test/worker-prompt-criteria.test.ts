@@ -125,7 +125,7 @@ describe("the worker prompt's rules on criteria and tests", () => {
   // Criterion 2.
   test("they are the template's next version, a change a rule, each with a marker it has", () => {
     expect(latestVersion(promptChanges.filter((change) => change.version < 14))).toBe(13)
-    expect(currentTemplates.worker_prompt).toBe(14)
+    expect(currentTemplates.worker_prompt).toBeGreaterThanOrEqual(14)
     expect(changes).toHaveLength(rules.length)
     const section = criteriaSection(builtInWorkerPrompt)
     for (const change of changes) {

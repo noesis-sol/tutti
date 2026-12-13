@@ -576,7 +576,7 @@ for a project that sets them all; the table below gives each one's default:
     "ticket_limit": "2h",
     "ask_user_question": true
   },
-  "templates": { "worker_prompt": 6, "verifier": 2, "check_suite_skill": 1 },
+  "templates": { "worker_prompt": 6, "verifier": 2, "test_writer": 1, "check_suite_skill": 1 },
   "organs": {
     "effort": null,
     "model": null,
