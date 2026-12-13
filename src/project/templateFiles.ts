@@ -1,6 +1,6 @@
 // The files init writes from tutti's templates (§ 8.3), which init (src/init/checks.ts), the
 // templates' versions (./templateVersions.ts) and so the run read: the create-check-suite skill,
-// the verifier subagent, and the worker prompt's section and line about them.
+// the verifier and test-writer subagents, and the worker prompt's sections and line about them.
 import { join } from "node:path"
 import skillTemplate from "./templates/create-check-suite.md" with { type: "text" }
 
@@ -23,7 +23,29 @@ export const testWriterPath = join(".claude", "agents", "test-writer.md")
  * The worker prompt's section that has workers have the test writer write a ticket's criteria
  * tests: TICKET_ID filled in per ticket. It comes before the Verify section.
  */
-export const testsSection = ""
+export const testsSection = `
+## Tests
+- A behaviour ticket's criteria tests are written by the test-writer subagent (${testWriterPath}),
+  not by you: it reads the ticket in a fresh context, so that a misreading of yours is not in both
+  the tests and the code. Once the criteria are settled, and before you call it, commit the seam:
+  the names its tests need that don't exist yet (a function, a flag, a line's text), with no
+  behaviour: signatures, types, stubs that fail when called.
+- Call it in the foreground with the ticket's ID, TICKET_ID, and nothing of your plan or reasoning,
+  and wait for its answer. Change nothing while it runs: it shares your worktree and must not see
+  the implementation. An answer that starts \`NO TESTS:\` sends you back to the criteria: settle
+  them in the ticket, as under Criteria, and call it again.
+- An answer that starts \`TESTS <commit>\` gives each criterion's tests:
+  implement until its tests pass.
+  Never edit, delete, skip or weaken a test a \`Criteria tests (TICKET_ID)\` commit added; add tests
+  of your own in other files where you want more.
+- A criteria test you believe wrong goes back to it: call it again with
+  the criterion's number, the test's output and what the criterion says. It changes the test in a
+  new \`Criteria tests (TICKET_ID)\` commit, or answers \`STANDS:\` and why.
+  A second disagreement on the same test is a question to the maintainer, as under Close.
+- When the seam changes once you have begun the implementation (a name renamed, a signature
+  changed), commit the new seam and call it again, telling it the implementation has begun and to
+  read signatures only.
+`
 
 /** The worker prompt's section that has workers run the verifier: TICKET_ID filled in per ticket. */
 export const verifierSection = `
@@ -52,9 +74,7 @@ export const verifierSection = `
 export const suitesIntro = "  The suites, and how to run each on part of the project:\n"
 
 /** Whether a worker prompt has workers have the test writer write their criteria tests. */
-export const usesTestWriter = (_prompt: string): boolean => {
-  throw new Error("not yet")
-}
+export const usesTestWriter = (prompt: string): boolean => prompt.includes(testWriterPath)
 
 /** Whether a worker prompt has workers run the verifier. */
 export const usesVerifier = (prompt: string): boolean => prompt.includes(verifierPath)

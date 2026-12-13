@@ -633,7 +633,7 @@ for a project that sets them all; the table below gives each one's default:
 | `workers.model` | Claude Code's | `opus` as `init` writes it; `null` for Claude Code's; `--worker-model` for a run |
 | `workers.ticket_limit` | none | how long a worker may go on after dispatch before the run holds; `--ticket-limit` for a run |
 | `workers.ask_user_question` | `true` | whether workers may ask you quick questions; [Attention requests](workers.md#attention-requests) |
-| `templates.worker_prompt`, `templates.verifier`, `templates.check_suite_skill` | `0` | the versions of tutti's templates the worker prompt, the verifier and the create-check-suite skill came from, which `init` records; [Keeping them up to date](#keeping-the-worker-prompt-and-the-verifier-up-to-date) |
+| `templates.worker_prompt`, `templates.verifier`, `templates.test_writer`, `templates.check_suite_skill` | `0` | the versions of tutti's templates the worker prompt, the verifier, the test writer and the create-check-suite skill came from, which `init` records; [Keeping them up to date](#keeping-the-worker-prompt-and-the-verifier-up-to-date) |
 | `organs.effort`, `organs.model` | each organ's | every organ's effort and model; [Organs](organs.md) |
 | `organs.triage` | `true` | the triage organ; `--triage` for a run |
 | `organs.review` | `true` | the run report; `--review` for a run |

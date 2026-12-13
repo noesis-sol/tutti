@@ -41,6 +41,7 @@ import {
   verifierPath,
   verifierSection,
 } from "../project/templateFiles.ts"
+import testWriterTemplate from "../project/templates/test-writer.md" with { type: "text" }
 import verifierTemplate from "../project/templates/verifier.md" with { type: "text" }
 import { soloLabel, testWorkLabel } from "../run/solo.ts"
 import { Beads, beadsWhy, type TicketId } from "../services/Beads.ts"
@@ -612,19 +613,20 @@ export const suiteLines = (fast: ReadonlyArray<Suite>, full: ReadonlyArray<Suite
   return bullets.length === 0 ? "" : suitesIntro + bullets.join("")
 }
 
-/** The verifier template's words saying check-full.sh runs check-fast.sh first. */
+/** The verifier's and test writer's templates' words saying check-full.sh runs check-fast.sh first. */
 const fastFirst = "`{{fastRunner}}`, then:"
 
 /**
- * The verifier for a project built with `stack`, whose runners run `fast` and, after check-fast.sh,
- * `full`; or, where `fullAlone` (check-full.sh doesn't run check-fast.sh, as one of its suites runs
- * all it does), `full` alone.
+ * `template`, the verifier's or the test writer's, for a project built with `stack`, whose runners
+ * run `fast` and, after check-fast.sh, `full`; or, where `fullAlone` (check-full.sh doesn't run
+ * check-fast.sh, as one of its suites runs all it does), `full` alone.
  */
-export const verifierText = (
+const subagentText = (
+  template: string,
   stack: ReadonlyArray<string>,
   fast: ReadonlyArray<string>,
   full: ReadonlyArray<string>,
-  fullAlone = false,
+  fullAlone: boolean,
 ): string => {
   const list = (items: ReadonlyArray<string>, indent: string, none: string) =>
     items.length === 0 ? `${indent}- ${none}` : items.map((item) => `${indent}- ${item}`).join("\n")
@@ -636,7 +638,7 @@ export const verifierText = (
   )
   // Functions, not strings, as replacements: a string's $$, $&, $` and $' are patterns, and the
   // commands are the project's own shell.
-  return verifierTemplate
+  return template
     .replace(fastFirst, () => (fullAlone ? "these, each test once:" : fastFirst))
     .replace("{{stack}}", () => stackLines)
     .replace("{{fast}}", () => list(code(fast), "  ", "nothing yet."))
@@ -645,18 +647,21 @@ export const verifierText = (
     .replaceAll("{{fullRunner}}", fullRunner)
 }
 
-/**
- * The test writer for a project built with `stack`, whose runners run `fast` and `full`, as
- * verifierText fills in the verifier.
- */
+/** The verifier for a project built with `stack`, whose runners run `fast` and `full` (subagentText). */
+export const verifierText = (
+  stack: ReadonlyArray<string>,
+  fast: ReadonlyArray<string>,
+  full: ReadonlyArray<string>,
+  fullAlone = false,
+): string => subagentText(verifierTemplate, stack, fast, full, fullAlone)
+
+/** The test writer for a project built with `stack`, whose runners run `fast` and `full`. */
 export const testWriterText = (
-  _stack: ReadonlyArray<string>,
-  _fast: ReadonlyArray<string>,
-  _full: ReadonlyArray<string>,
-  _fullAlone = false,
-): string => {
-  throw new Error("not yet")
-}
+  stack: ReadonlyArray<string>,
+  fast: ReadonlyArray<string>,
+  full: ReadonlyArray<string>,
+  fullAlone = false,
+): string => subagentText(testWriterTemplate, stack, fast, full, fullAlone)
 
 /**
  * The commands of the runner at `path` in `repo`, for the verifier: check-full's own, after
@@ -675,17 +680,25 @@ const runnerSuites = (repo: string, path: string) =>
   })
 
 /**
- * The verifier init writes now for the project at `repo` built with `stack`: its runners' commands
- * as they are.
+ * `fill`'s subagent, the verifier or the test writer, for the project at `repo` built with `stack`:
+ * its runners' commands as they are.
  */
-export const verifierFor = (repo: string, stack: ReadonlyArray<string>) =>
+const subagentFor = (repo: string, stack: ReadonlyArray<string>, fill: typeof verifierText) =>
   Effect.gen(function* () {
     const fast = yield* runnerSuites(repo, fastRunner)
     const full = yield* runnerSuites(repo, fullRunner)
     // A check-full.sh with suites that doesn't run check-fast.sh runs every check itself.
     const alone = full.commands.length > 0 && !full.runsRunner
-    return verifierText(stack, fast.commands, full.commands, alone)
+    return fill(stack, fast.commands, full.commands, alone)
   })
+
+/** The verifier init writes now for the project at `repo` built with `stack`. */
+export const verifierFor = (repo: string, stack: ReadonlyArray<string>) =>
+  subagentFor(repo, stack, verifierText)
+
+/** The test writer as init would write it now for the project at `repo` built with `stack`. */
+export const testWriterFor = (repo: string, stack: ReadonlyArray<string>) =>
+  subagentFor(repo, stack, testWriterText)
 
 /**
  * Writes the verifier where `consent` adds it, keeping one there, and appends the section that runs

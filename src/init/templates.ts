@@ -4,7 +4,13 @@
 // versions, their changes and what a project's copies lack are src/project/templateVersions.ts's,
 // which the run reads too.
 import { builtInWorkerPrompt, withSuites } from "../project/prompt.ts"
-import { suitesIntro, usesVerifier, verifierSection } from "../project/templateFiles.ts"
+import {
+  suitesIntro,
+  testsSection,
+  usesTestWriter,
+  usesVerifier,
+  verifierSection,
+} from "../project/templateFiles.ts"
 import { indexOf, sections, type TemplateChange } from "../project/templateVersions.ts"
 import { lineDiff } from "../ui/transcriptItems.ts"
 
@@ -22,14 +28,16 @@ const keptBullets = (text: string, intro: string): string => {
 
 /**
  * The worker prompt init would write now for a project whose prompt is `text`: the template, with
- * the Verify section where `text` runs the verifier. Init doesn't know the suites here, which the
+ * the Tests section where `text` uses the test writer and the Verify section where it runs the
+ * verifier. Init doesn't know the suites here, which the
  * scout found: the lines on running each on part of the project are `text`'s, a bullet a suite,
  * where it has them, and else say where the suites are.
  */
 export const currentPrompt = (text: string): string => {
   const bullets = keptBullets(text, suitesIntro)
   const prompt = withSuites(builtInWorkerPrompt, bullets === "" ? "" : suitesIntro + bullets)
-  return usesVerifier(text) ? `${prompt}${verifierSection}` : prompt
+  const tests = usesTestWriter(text) ? testsSection : ""
+  return `${prompt}${tests}${usesVerifier(text) ? verifierSection : ""}`
 }
 
 /**

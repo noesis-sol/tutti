@@ -116,11 +116,19 @@ describe("the test writer's template", () => {
     },
     {
       rule: "D4: it commits only tests, helpers and fixtures, in one Criteria tests commit",
-      words: ["only test files, their helpers and fixtures", "in one commit", "Criteria tests (<ID>)"],
+      words: [
+        "only test files, their helpers and fixtures",
+        "in one commit",
+        "Criteria tests (<ID>)",
+      ],
     },
     {
       rule: "D4: its answer starts TESTS <commit>, then the criteria's tests, then the undecided cases",
-      words: ["`TESTS <commit>`", "each criterion and failure case with its test", "undecided cases"],
+      words: [
+        "`TESTS <commit>`",
+        "each criterion and failure case with its test",
+        "undecided cases",
+      ],
     },
     {
       rule: "D4: or NO TESTS: and why, which sends the worker back to the criteria",
@@ -144,7 +152,11 @@ describe("the test writer's template", () => {
     },
     {
       rule: "D5: called once the implementation has begun, it reads signatures only",
-      words: ["once the implementation has begun", "read signatures only", "an instruction, not a fact"],
+      words: [
+        "once the implementation has begun",
+        "read signatures only",
+        "an instruction, not a fact",
+      ],
     },
     {
       rule: "the verifier's rule on other workers' processes",
@@ -178,7 +190,9 @@ describe("the worker prompt's Tests section", () => {
     { step: "implement until its tests pass", words: ["implement until its tests pass"] },
     {
       step: "the lock (D5)",
-      words: ["Never edit, delete, skip or weaken a test a `Criteria tests (TICKET_ID)` commit added"],
+      words: [
+        "Never edit, delete, skip or weaken a test a `Criteria tests (TICKET_ID)` commit added",
+      ],
     },
     {
       step: "a disputed test goes back to the test writer, then to the maintainer (D5)",
@@ -253,7 +267,12 @@ describe("templates.test_writer", () => {
       const verifier = await settingsAt({ templates: { verifier: bad } })
       expect({ bad, refused: Exit.isFailure(exit) }).toEqual({ bad, refused: true })
       expect(Exit.isFailure(verifier)).toBe(true)
-      expect(String(Exit.isFailure(exit) && exit.cause)).toContain("templates.test_writer")
+      const problems = Exit.isFailure(exit)
+        ? exit.cause.reasons.flatMap((reason) =>
+            reason._tag === "Fail" ? reason.error.problems.map((problem) => problem.path) : [],
+          )
+        : []
+      expect(problems).toEqual(["templates.test_writer"])
     }
   })
 

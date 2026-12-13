@@ -17,7 +17,7 @@ import { dirname, join } from "node:path"
 import { BunServices } from "@effect/platform-bun"
 import { Cause, ConfigProvider, Effect, Exit, Option } from "effect"
 import { readInitFlags } from "../src/cli/commands.ts"
-import { verifierText } from "../src/init/checks.ts"
+import { testWriterText, verifierText } from "../src/init/checks.ts"
 import { type InitFlags, type InitForm, type InitSummary, init } from "../src/init/init.ts"
 import { type Machine, stepLine } from "../src/init/steps.ts"
 import { currentPrompt, unifiedDiff, updated } from "../src/init/templates.ts"
@@ -29,9 +29,11 @@ import { Settings } from "../src/project/settings.ts"
 import {
   skillText,
   suitesIntro,
+  testsSection,
   verifierPath,
   verifierSection,
 } from "../src/project/templateFiles.ts"
+import testWriterTemplate from "../src/project/templates/test-writer.md" with { type: "text" }
 import verifierTemplate from "../src/project/templates/verifier.md" with { type: "text" }
 import {
   currentTemplates,
@@ -41,6 +43,7 @@ import {
   skillChanges,
   type TemplateChange,
   templateNotes,
+  testWriterChanges,
   verifierChanges,
 } from "../src/project/templateVersions.ts"
 import { check } from "../src/run/startup.ts"
@@ -52,7 +55,8 @@ import * as TestGit from "../src/testing/Git.ts"
 
 // The templates as their last recorded versions have them. A change to a template is a new version
 // of it: the first test fails until src/init/templates.ts records it.
-const promptTemplateSum = "9e22ba7675c556029c7cb3e51024870e4313427741a0cd18957d157f25d72a40"
+const promptTemplateSum = "09a43e102e5fdc3fe53e9720b25f9de3741a9d7a0987311db4a7c62a4295a21b"
+const testWriterTemplateSum = "64af71346afe207636dd6b4d15b835151b525138fb741580e88daa46f55de9b8"
 const verifierTemplateSum = "6dc18fd40773ba498b063ca6b4e2d5e9b0f346eec068f66d2716bc61be30486c"
 
 const sum = (text: string): string => createHash("sha256").update(text).digest("hex")
@@ -113,16 +117,21 @@ const notesOf = async (repo: string, prompt = true) =>
 
 describe("the templates' versions", () => {
   test("each change to a template is recorded as a version of it", () => {
-    const prompt = sum(builtInWorkerPrompt + verifierSection)
+    const prompt = sum(builtInWorkerPrompt + testsSection + verifierSection)
     expect(
       prompt,
-      `worker-prompt.md or verifierSection changed. Record the change in src/init/templates.ts: a change in promptChanges with the next version (${latestVersion(promptChanges) + 1}), the section it changed, what changed and a marker only the new text has; then set promptTemplateSum to ${prompt}`,
+      `worker-prompt.md, testsSection or verifierSection changed. Record the change in src/init/templates.ts: a change in promptChanges with the next version (${latestVersion(promptChanges) + 1}), the section it changed, what changed and a marker only the new text has; then set promptTemplateSum to ${prompt}`,
     ).toBe(promptTemplateSum)
     const verifier = sum(verifierTemplate)
     expect(
       verifier,
       `verifier.md changed. Record the change in src/init/templates.ts: a change in verifierChanges with the next version (${latestVersion(verifierChanges) + 1}), the section it changed, what changed and a marker only the new text has; then set verifierTemplateSum to ${verifier}`,
     ).toBe(verifierTemplateSum)
+    const testWriter = sum(testWriterTemplate)
+    expect(
+      testWriter,
+      `test-writer.md changed. Record the change in src/init/templates.ts: a change in testWriterChanges with the next version (${latestVersion(testWriterChanges) + 1}), the section it changed, what changed and a marker only the new text has; then set testWriterTemplateSum to ${testWriter}`,
+    ).toBe(testWriterTemplateSum)
   })
 
   // Else every project would lack it.
@@ -137,12 +146,14 @@ describe("the templates' versions", () => {
         })
       }
     }
-    check(currentPrompt(verifierSection), promptChanges)
+    check(currentPrompt(testsSection + verifierSection), promptChanges)
     check(verifierText(["TypeScript"], ["pnpm lint"], []), verifierChanges)
+    check(testWriterText(["TypeScript"], ["pnpm lint"], []), testWriterChanges)
     check(skillText, skillChanges)
     expect(currentTemplates).toEqual({
       worker_prompt: latestVersion(promptChanges),
       verifier: latestVersion(verifierChanges),
+      test_writer: latestVersion(testWriterChanges),
       check_suite_skill: latestVersion(skillChanges),
     })
   })
@@ -295,7 +306,11 @@ describe("tutti init --update", () => {
     }
 
     const settings = await settingsOf(repo)
-    expect(settings.templates).toEqual({ ...currentTemplates, check_suite_skill: 0 })
+    expect(settings.templates).toEqual({
+      ...currentTemplates,
+      test_writer: 0,
+      check_suite_skill: 0,
+    })
     expect(settings.concurrent).toBe(2)
     expect(await notesOf(repo)).toEqual([])
 
@@ -505,6 +520,7 @@ describe("tutti init and the templates' versions", () => {
     expect((await settingsOf(project.repo)).templates).toEqual({
       worker_prompt: 0,
       verifier: 0,
+      test_writer: 0,
       check_suite_skill: 0,
     })
   })
@@ -536,6 +552,7 @@ describe("tutti init and the templates' versions", () => {
     const summary = await runInit(project, { force: true, verifier: true })
     expect((await settingsOf(project.repo)).templates).toEqual({
       ...currentTemplates,
+      test_writer: 0,
       check_suite_skill: 0,
     })
     expect(summary.steps.some((each) => each.label === "templates")).toBe(false)

@@ -1,5 +1,5 @@
-// tutti init --update (§ 8.3): brings the project's worker prompt, verifier and create-check-suite
-// skill up to date with tutti's templates (./templates.ts). In each, only the sections the templates
+// tutti init --update (§ 8.3): brings the project's worker prompt, verifier, test writer and
+// create-check-suite skill up to date with tutti's templates (./templates.ts). In each, only the sections the templates
 // changed since the project's copy was written are rewritten from them, the rest of the file, the
 // project's own sections included, kept as it is; .tutti/settings.json then records the templates'
 // versions now, and gets "keep_awake": true where it has no keep_awake. Its files are written as
@@ -12,18 +12,19 @@ import { Clock, Effect, FileSystem, Option } from "effect"
 import { AtomicWriter, writeFileAtomic } from "../core/atomicFile.ts"
 import { setIn } from "../project/jsonText.ts"
 import { settingsFile } from "../project/settings.ts"
-import { skillPath, skillText, verifierPath } from "../project/templateFiles.ts"
+import { skillPath, skillText, testWriterPath, verifierPath } from "../project/templateFiles.ts"
 import {
   currentTemplates,
   type OutdatedTemplate,
   outdatedTemplates,
+  ownTestWriter,
   ownVerifier,
   sectionNames,
   type Templates,
 } from "../project/templateVersions.ts"
 import { RunLock } from "../services/RunLock.ts"
 import { joinAnd } from "../text/joinAnd.ts"
-import { verifierFor } from "./checks.ts"
+import { testWriterFor, verifierFor } from "./checks.ts"
 import { readSettingsJson, refused, workerPromptPath } from "./init.ts"
 import { commitStaged, staging } from "./staged.ts"
 import { type Step, step, stepLine } from "./steps.ts"
@@ -47,13 +48,17 @@ export interface TemplatesUpdated {
 const currentText = (repo: string, outdated: OutdatedTemplate) => {
   // The verifier's stack, which the scout found, is the copy's: no change touches that section.
   if (outdated.path === verifierPath) return verifierFor(repo, [])
+  if (outdated.path === testWriterPath) return testWriterFor(repo, [])
   if (outdated.path === skillPath) return Effect.succeed(skillText)
   return Effect.succeed(currentPrompt(outdated.text))
 }
 
+/** What `tutti init --update` says of the project's subagent at `path` where it is its own. */
+const ownSubagentDetail = (path: string, template: string) =>
+  `${path} is the project's own subagent, not a copy of tutti's ${template} template: kept as it is`
+
 /** What `tutti init --update` says of the project's verifier at `path` where it is its own. */
-const ownVerifierDetail = (path: string) =>
-  `${path} is the project's own subagent, not a copy of tutti's verifier template: kept as it is`
+const ownVerifierDetail = (path: string) => ownSubagentDetail(path, "verifier")
 
 /** `updateTemplates`'s writes, made through the FileSystem and AtomicWriter it is given. */
 const planUpdate = (repo: string) =>
@@ -75,18 +80,26 @@ const planUpdate = (repo: string) =>
         yield* fs.readFileString(join(repo, verifierPath)).pipe(Effect.option),
         ownVerifier,
       )
+    const testWriterThere = yield* fs.exists(join(repo, testWriterPath))
+    const testWriterOwn =
+      testWriterThere &&
+      Option.exists(
+        yield* fs.readFileString(join(repo, testWriterPath)).pipe(Effect.option),
+        ownTestWriter,
+      )
     const skillThere = yield* fs.exists(join(repo, skillPath))
     const files = [
-      { path: workerPromptPath, label: "worker prompt", there: true },
-      { path: verifierPath, label: "verifier", there: verifierThere },
-      { path: skillPath, label: "skill", there: skillThere },
+      { path: workerPromptPath, label: "worker prompt", there: true, own: false },
+      { path: verifierPath, label: "verifier", there: verifierThere, own: verifierOwn },
+      { path: testWriterPath, label: "test writer", there: testWriterThere, own: testWriterOwn },
+      { path: skillPath, label: "skill", there: skillThere, own: false },
     ]
     for (const file of files) {
       const found = outdated.find((each) => each.path === file.path)
       if (found === undefined) {
         if (!file.there) continue
-        if (file.path === verifierPath && verifierOwn) {
-          steps.push(step("kept", file.label, ownVerifierDetail(file.path)))
+        if (file.own) {
+          steps.push(step("kept", file.label, ownSubagentDetail(file.path, file.label)))
           continue
         }
         steps.push(step("kept", file.label, `${file.path} has every change to its template`))
@@ -107,12 +120,14 @@ const planUpdate = (repo: string) =>
     const now: Templates = {
       worker_prompt: currentTemplates.worker_prompt,
       verifier: verifierThere && !verifierOwn ? currentTemplates.verifier : 0,
+      test_writer: testWriterThere && !testWriterOwn ? currentTemplates.test_writer : 0,
       check_suite_skill: skillThere ? currentTemplates.check_suite_skill : 0,
     }
     const recordTemplates =
       read.json === null ||
       recorded.worker_prompt !== now.worker_prompt ||
       recorded.verifier !== now.verifier ||
+      recorded.test_writer !== now.test_writer ||
       recorded.check_suite_skill !== now.check_suite_skill
     // Keeping awake is the default: a file written before keep_awake was read again gets the key,
     // so that the project sees it.
@@ -121,6 +136,7 @@ const planUpdate = (repo: string) =>
       const templates = {
         worker_prompt: now.worker_prompt,
         ...(now.verifier === 0 ? {} : { verifier: now.verifier }),
+        ...(now.test_writer === 0 ? {} : { test_writer: now.test_writer }),
         ...(now.check_suite_skill === 0 ? {} : { check_suite_skill: now.check_suite_skill }),
       }
       // The project's file keeps its own formatting but for the keys written.
@@ -146,6 +162,7 @@ const planUpdate = (repo: string) =>
         const versions = [
           `worker prompt ${now.worker_prompt}`,
           ...(now.verifier === 0 ? [] : [`verifier ${now.verifier}`]),
+          ...(now.test_writer === 0 ? [] : [`test writer ${now.test_writer}`]),
           ...(now.check_suite_skill === 0
             ? []
             : [`create-check-suite skill ${now.check_suite_skill}`]),
@@ -164,10 +181,10 @@ const planUpdate = (repo: string) =>
   })
 
 /**
- * Brings the worker prompt, the verifier and the create-check-suite skill of the project at `repo`,
- * those it has, up to date with tutti's templates: in each, the sections the templates changed since
- * the project's copy was written are rewritten from them (`updated`), and the settings record the
- * templates' versions now. It writes nothing where nothing is out of date but the versions the
+ * Brings the worker prompt, the verifier, the test writer and the create-check-suite skill of the
+ * project at `repo`, those it has, up to date with tutti's templates: in each, the sections the
+ * templates changed since the project's copy was written are rewritten from them (`updated`), and
+ * the settings record the templates' versions now. It writes nothing where nothing is out of date but the versions the
  * settings record. Refused in a project init hasn't set up, and with settings it can't read. Its
  * files are written as one, the settings last; where one can't be, it fails with SetupNotWritten,
  * having left them as they were.
@@ -195,6 +212,13 @@ export const updateNext = (updated: TemplatesUpdated): ReadonlyArray<string> => 
     )
       ? []
       : ["the verifier"]),
+    ...(updated.steps.some(
+      (each) =>
+        each.label === "test writer" &&
+        each.detail !== ownSubagentDetail(testWriterPath, "test writer"),
+    )
+      ? ["the test writer"]
+      : []),
     ...(updated.steps.some((each) => each.label === "skill")
       ? ["the create-check-suite skill"]
       : []),

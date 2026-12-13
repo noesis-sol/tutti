@@ -1,5 +1,5 @@
 // The versions of tutti's templates (§ 8.3): init writes the
-// worker prompt, the verifier and the create-check-suite skill from tutti's templates, and from then
+// worker prompt, the verifier, the test writer and the create-check-suite skill from tutti's templates, and from then
 // on they are the project's, kept as they are. So that a project still hears of what tutti changes
 // in its templates later, .tutti/settings.json records the version of each template its copy came
 // from (`templates`), and the changes below say, section by section, what each later version
@@ -8,7 +8,8 @@
 // templates, keeping the rest of each file (src/init/update.ts, with src/init/templates.ts). It is
 // below the run, which reads the notes without init's flow.
 //
-// A change to worker-prompt.md, verifierSection, verifier.md or create-check-suite.md is recorded
+// A change to worker-prompt.md, testsSection, verifierSection, verifier.md, test-writer.md or
+// create-check-suite.md is recorded
 // here, as a new version of its template: the test that pins the templates
 // (test/template-versions.test.ts) fails until it is.
 import { join } from "node:path"
@@ -19,10 +20,14 @@ import type { Settings } from "./settings.ts"
 import {
   skillPath,
   skillText,
+  testsSection,
+  testWriterPath,
+  usesTestWriter,
   usesVerifier,
   verifierPath,
   verifierSection,
 } from "./templateFiles.ts"
+import testWriterTemplate from "./templates/test-writer.md" with { type: "text" }
 import verifierTemplate from "./templates/verifier.md" with { type: "text" }
 
 /** One change to a template, made by one of its versions. */
@@ -52,7 +57,7 @@ export const testsHeading = "Tests"
 /** The heading of the worker prompt's section on a ticket's criteria and its tests. */
 export const criteriaHeading = "Criteria"
 
-/** The changes to the worker prompt's template, worker-prompt.md with verifierSection. */
+/** The changes to the worker prompt's template, worker-prompt.md with testsSection and verifierSection. */
 export const promptChanges: ReadonlyArray<TemplateChange> = [
   {
     version: 1,
@@ -192,6 +197,36 @@ export const promptChanges: ReadonlyArray<TemplateChange> = [
     what: "a follow-up a worker files carries its acceptance criteria in the same form",
     marker: "A follow-up you file carries its acceptance criteria",
   },
+  {
+    version: 15,
+    section: testsHeading,
+    what: "the test writer writes a behaviour ticket's criteria tests, once the worker has committed the seam",
+    marker: "commit the seam",
+  },
+  {
+    version: 15,
+    section: testsHeading,
+    what: "the worker calls it in the foreground with the ticket's ID and nothing of its plan, and changes nothing while it runs",
+    marker: "Change nothing while it runs",
+  },
+  {
+    version: 15,
+    section: testsHeading,
+    what: "the worker implements until its tests pass, and never edits, deletes, skips or weakens one",
+    marker: "implement until its tests pass",
+  },
+  {
+    version: 15,
+    section: testsHeading,
+    what: "a criteria test the worker believes wrong goes back to the test writer, and a second disagreement to the maintainer",
+    marker: "A second disagreement on the same test is a question to the maintainer",
+  },
+  {
+    version: 15,
+    section: testsHeading,
+    what: "when the seam changes once the implementation has begun, the test writer is called again and reads signatures only",
+    marker: "When the seam changes once you have begun",
+  },
 ]
 
 /** The changes to the verifier's template, verifier.md. */
@@ -235,7 +270,38 @@ export const verifierChanges: ReadonlyArray<TemplateChange> = [
 ]
 
 /** The changes to the test writer's template, test-writer.md. */
-export const testWriterChanges: ReadonlyArray<TemplateChange> = []
+export const testWriterChanges: ReadonlyArray<TemplateChange> = [
+  {
+    version: 1,
+    section: "",
+    what: "it is given the ticket's ID and nothing of the worker's plan, and must not see the implementation",
+    marker: "the ticket's ID and nothing of",
+  },
+  {
+    version: 1,
+    section: "Its checks",
+    what: "how to run each suite on the tests it writes",
+    marker: "run your tests alone, not the whole suite",
+  },
+  {
+    version: 1,
+    section: "How to write the tests",
+    what: "a test for each criterion and failure case, its expected values from the ticket, each seen to fail for the missing behaviour, committed as Criteria tests",
+    marker: "at least one test for each criterion and each failure case",
+  },
+  {
+    version: 1,
+    section: "When it is called again",
+    what: "a test sent back is changed in a new commit or stands, and once the implementation has begun it reads signatures only",
+    marker: "read signatures only",
+  },
+  {
+    version: 1,
+    section: "Rules",
+    what: "its answer starts TESTS, NO TESTS: or STANDS:",
+    marker: "`STANDS:` and why, for a test sent back",
+  },
+]
 
 /** The heading of the skill's section that gets the runners passing. */
 export const passingHeading = "4. Get the runners passing on main"
@@ -261,6 +327,7 @@ export const latestVersion = (changes: ReadonlyArray<TemplateChange>): number =>
 export const currentTemplates: Templates = {
   worker_prompt: latestVersion(promptChanges),
   verifier: latestVersion(verifierChanges),
+  test_writer: latestVersion(testWriterChanges),
   check_suite_skill: latestVersion(skillChanges),
 }
 
@@ -299,7 +366,8 @@ interface TemplateFile {
   readonly order: ReadonlyArray<string>
   /**
    * Whether a project's copy, `text`, may go without the section titled `title`: the worker
-   * prompt's Verify where it doesn't run the verifier. A change to such a section isn't the copy's
+   * prompt's Verify where it doesn't run the verifier, and its Tests where it doesn't use the test
+   * writer. A change to such a section isn't the copy's
    * to take.
    */
   readonly optional: (text: string, title: string) => boolean
@@ -318,8 +386,10 @@ const promptFile: TemplateFile = {
   template: "worker prompt",
   changes: promptChanges,
   recorded: (templates) => templates.worker_prompt,
-  order: sections(builtInWorkerPrompt + verifierSection).map((each) => each.title),
-  optional: (text, title) => title === verifyHeading && !usesVerifier(text),
+  order: sections(builtInWorkerPrompt + testsSection + verifierSection).map((each) => each.title),
+  optional: (text, title) =>
+    (title === verifyHeading && !usesVerifier(text)) ||
+    (title === testsHeading && !usesTestWriter(text)),
   own: () => false,
 }
 
@@ -346,6 +416,30 @@ const verifierFile: TemplateFile = {
 
 /** Whether `text`, the project's .claude/agents/verifier.md, is its own subagent, not tutti's. */
 export const ownVerifier = (text: string): boolean => verifierFile.own(text)
+
+/**
+ * Words every version of the test writer's template opens with: a test-writer.md without them, nor
+ * the template's sections of its own, is the project's own subagent of that name.
+ */
+export const testWriterOpening = "You write the tests of a Beads ticket's acceptance criteria"
+
+/** The headings of the test writer template's sections that a project's own wouldn't have. */
+const testWriterHeadings = ["How to write the tests", "When it is called again"]
+
+const testWriterFile: TemplateFile = {
+  path: testWriterPath,
+  template: "test writer",
+  changes: testWriterChanges,
+  recorded: (templates) => templates.test_writer,
+  order: sections(testWriterTemplate).map((each) => each.title),
+  optional: () => false,
+  own: (text) =>
+    !text.includes(testWriterOpening) &&
+    !sections(text).some((each) => testWriterHeadings.includes(each.title)),
+}
+
+/** Whether `text`, the project's .claude/agents/test-writer.md, is its own subagent, not tutti's. */
+export const ownTestWriter = (text: string): boolean => testWriterFile.own(text)
 
 const skillFile: TemplateFile = {
   path: skillPath,
@@ -412,7 +506,7 @@ export const changedSections = (changes: ReadonlyArray<TemplateChange>): string 
 export interface OutdatedTemplate {
   /** From the project's top. */
   readonly path: string
-  /** The template's name: "worker prompt", "verifier", "create-check-suite skill". */
+  /** The template's name: "worker prompt", "verifier", "test writer", "create-check-suite skill". */
   readonly template: string
   /** The project's copy. */
   readonly text: string
@@ -428,7 +522,7 @@ export const keptNote = (outdated: OutdatedTemplate): string =>
   `${outdated.path} is older than tutti's ${outdated.template} template, which has since changed ${sectionNames(outdated.missing)}: tutti init --update takes those sections`
 
 /**
- * The project's worker prompt, verifier and create-check-suite skill at `repo`, those it has, that
+ * The project's worker prompt, verifier, test writer and create-check-suite skill at `repo`, those it has, that
  * lack changes tutti made to their templates since the versions `recorded` names; the worker prompt
  * only where `prompt`. A file tutti can't read is left out: the run and init each say so where they
  * read it.
@@ -437,7 +531,8 @@ export const outdatedTemplates = (repo: string, recorded: Templates, prompt = tr
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const outdated: Array<OutdatedTemplate> = []
-    for (const file of prompt ? [promptFile, verifierFile, skillFile] : [verifierFile, skillFile]) {
+    const files = [verifierFile, testWriterFile, skillFile]
+    for (const file of prompt ? [promptFile, ...files] : files) {
       const text = yield* fs.readFileString(join(repo, file.path)).pipe(Effect.option)
       if (Option.isNone(text)) continue
       const missing = missingChanges(file, text.value, file.recorded(recorded))
@@ -449,7 +544,7 @@ export const outdatedTemplates = (repo: string, recorded: Templates, prompt = tr
   })
 
 /**
- * What a run says at its start of the project's worker prompt, verifier and skill where they are
+ * What a run says at its start of the project's worker prompt, verifier, test writer and skill where they are
  * older than tutti's templates: a line each (templateNote). `prompt` is false where the run's worker
  * prompt is its own (--prompt), and the project's isn't used.
  */
