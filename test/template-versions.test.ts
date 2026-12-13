@@ -52,7 +52,7 @@ import * as TestGit from "../src/testing/Git.ts"
 
 // The templates as their last recorded versions have them. A change to a template is a new version
 // of it: the first test fails until src/init/templates.ts records it.
-const promptTemplateSum = "16916b6b7729a5e1c093cb58ef759f9b9871fe52e0c29e616fdedc8d09ab6f9e"
+const promptTemplateSum = "9e22ba7675c556029c7cb3e51024870e4313427741a0cd18957d157f25d72a40"
 const verifierTemplateSum = "6dc18fd40773ba498b063ca6b4e2d5e9b0f346eec068f66d2716bc61be30486c"
 
 const sum = (text: string): string => createHash("sha256").update(text).digest("hex")
@@ -314,7 +314,7 @@ describe("tutti init --update", () => {
     expect(diff).not.toContain("Project notes")
     const lines = updateLines(result)
     expect(lines).toContain(
-      "✓ worker prompt  rewrote the opening, Close, Working unattended and Verify in .tutti/worker-prompt.md from the template; the rest is as it was",
+      "✓ worker prompt  rewrote the opening, Criteria, Close, Working unattended and Verify in .tutti/worker-prompt.md from the template; the rest is as it was",
     )
     expect(lines.join("\n")).toContain(diff.trimEnd())
     expect(updateNext(result).at(-1)).toBe(
@@ -496,7 +496,7 @@ describe("tutti init and the templates' versions", () => {
     const summary = await runInit(project, { force: false })
     const lines = summary.steps.map(stepLine)
     expect(lines).toContain(
-      "! templates  .tutti/worker-prompt.md is older than tutti's worker prompt template, which has since changed the opening, Close, Working unattended and Verify: tutti init --update takes those sections",
+      "! templates  .tutti/worker-prompt.md is older than tutti's worker prompt template, which has since changed the opening, Criteria, Close, Working unattended and Verify: tutti init --update takes those sections",
     )
     expect(lines).toContain(
       `! templates  ${verifierPath} is older than tutti's verifier template, which has since changed the opening, Its checks, How to verify and Rules: tutti init --update takes those sections`,

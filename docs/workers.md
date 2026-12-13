@@ -109,6 +109,19 @@ Each rule of the template prevents a way a run goes wrong:
   whichever is longer, so a worker passes Bash no timeout of its own and a check keeps its time.
 - **Tests with behaviour changes,** in the project's own frameworks; a new framework is a ticket of
   its own.
+- **Criteria before code** (the prompt's `## Criteria`). Before it changes any code, a worker
+  classifies its ticket and notes the class on it in one line, `Tests: behaviour (<why>)`,
+  `Tests: refactor (<why>)` or `Tests: none (<why>)`, and settles a behaviour ticket's acceptance
+  criteria in the ticket: numbered, each observable from outside the code, with its expected values
+  and its failure cases (or `Failure cases: none.`), taken from the ticket as written. A case no
+  criterion decides is a question to you when the ticket's point depends on it, else a note,
+  `Undecided: <the case>`, with no test; never a guess. The names the tests need are committed
+  first as a seam with no behaviour, the tests are written from the criteria before the code and
+  seen to fail first, and an expected value never comes from the code under change. An existing
+  expectation changes only where a criterion says the behaviour changes; a refactor changes none,
+  and pins untested code with tests before it moves it. A follow-up the worker files carries its
+  criteria in the same form. Workers wrote the code, then tests that agreed with it, and rewrote an
+  old expectation to fit: such a test passes whether or not the code does what the ticket asks.
 - **What the machine needs goes in the requires list.** A ticket that needs a tool, a service or
   a permission the list lacks adds an entry for it, commits it with the ticket and installs it with
   that entry's own install, never by hand outside the list: workers installed what they found

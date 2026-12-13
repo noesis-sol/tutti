@@ -46,6 +46,9 @@ export interface TemplateChange {
 /** The heading of the worker prompt's section that runs the verifier. */
 export const verifyHeading = "Verify"
 
+/** The heading of the worker prompt's section on a ticket's criteria and its tests. */
+export const criteriaHeading = "Criteria"
+
 /** The changes to the worker prompt's template, worker-prompt.md with verifierSection. */
 export const promptChanges: ReadonlyArray<TemplateChange> = [
   {
@@ -155,6 +158,36 @@ export const promptChanges: ReadonlyArray<TemplateChange> = [
     section: verifyHeading,
     what: "after a fix the worker runs the slower suites again only where it touches what they cover, else gives the verifier the commit at which they last passed",
     marker: "give it too the commit at which they last",
+  },
+  {
+    version: 14,
+    section: criteriaHeading,
+    what: "a worker classifies its ticket and notes the class on it before it changes any code",
+    marker: "classify the ticket and note the class on it",
+  },
+  {
+    version: 14,
+    section: criteriaHeading,
+    what: "a behaviour ticket's acceptance criteria are settled in it before any code changes, and a case none decides is a question or a note, never a guess",
+    marker: "settle a behaviour ticket's acceptance criteria in the ticket",
+  },
+  {
+    version: 14,
+    section: criteriaHeading,
+    what: "the names the tests need are committed first as a seam, and the tests are written from the criteria before the code and seen to fail first",
+    marker: "as a seam with no behaviour",
+  },
+  {
+    version: 14,
+    section: criteriaHeading,
+    what: "an existing expectation changes only where a criterion says the behaviour changes, a refactor changes none, and code a refactor moves without a test is pinned first",
+    marker: "A refactor changes no expectation",
+  },
+  {
+    version: 14,
+    section: criteriaHeading,
+    what: "a follow-up a worker files carries its acceptance criteria in the same form",
+    marker: "A follow-up you file carries its acceptance criteria",
   },
 ]
 

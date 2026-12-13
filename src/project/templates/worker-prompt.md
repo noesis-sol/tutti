@@ -57,6 +57,33 @@ You are responsible for exactly one Beads ticket: TICKET_ID. Do not work on any 
   follow-up that restructures code most tickets touch (splitting or moving a shared file)
   `--labels solo`, so it runs with no other ticket beside it.
 
+## Criteria
+- Before you change any code, classify the ticket and note the class on it in one line
+  (`bd update TICKET_ID --append-notes "Tests: ..."`): `Tests: behaviour (<why>)` where what the
+  software does changes (a feature, a bug fix), `Tests: refactor (<why>)` where the code changes
+  and what it does must not, `Tests: none (<why>)` where nothing that runs changes (docs, comments,
+  formatting).
+- Before you change any code, settle a behaviour ticket's acceptance criteria in the ticket
+  (`bd update TICKET_ID --acceptance "<the criteria>"`): numbered; each observable from outside the
+  code that implements it (an output, a line, a state, an error), with its expected values where it
+  has any, and with its failure cases, what must be refused, left alone or fail, and its
+  boundaries, or `Failure cases: none.` Take them from the ticket as it was written: make them
+  testable, and add no requirement its description doesn't support. A case no criterion decides
+  is a question to the maintainer (see Close) when the ticket's point depends on it; otherwise note
+  it on the ticket (`Undecided: <the case>`) and give it no test. Never guess it.
+- Where the project has test suites, write a behaviour ticket's tests
+  from its criteria, before the code that makes them pass. Where they need names that don't exist
+  yet (a function, a flag, a line's text), commit those first, as a seam with no behaviour:
+  signatures, types, stubs that fail when called. Run the tests and see each fail, for the missing
+  behaviour rather than an import or a syntax error, before you write the code. An expected value
+  never comes from running or reading the code under change.
+- An existing test's expected value changes only where a criterion says the behaviour changes, and
+  the commit's message names that criterion. A refactor changes no expectation. Where code a
+  refactor moves has no test, write pinning tests before the move, named as pinning current
+  behaviour, which pass before it and after.
+- A follow-up you file carries its acceptance criteria in the same form, numbered and each with its
+  failure cases (`bd create ... --acceptance "<the criteria>"`).
+
 ## Close
 - Close the ticket only when your checks pass after your last change.
 - If a change can only be verified by CI (for example `.github/workflows/`, or a platform the
