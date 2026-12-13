@@ -55,6 +55,12 @@ export const verifierSection = `
   commit at which your checks passed (\`git rev-parse HEAD\`), the commands you ran there, and the
   file their output is in where you kept one, so that it needn't run them again; nothing of your
   reasoning. Run it in the foreground and wait for its answer.
+- Once it has answered, before anything else, check that your worktree is as you gave it, as it
+  breaks your change in place to see its tests fail: that \`git status --porcelain\` prints nothing
+  and \`git rev-parse HEAD\` is the commit you gave it.
+  Where either differs, restore it with git: \`git checkout -- <file>\` for a file it changed,
+  \`git reset --hard <that commit>\` where HEAD moved, and remove by its literal path a file it
+  added.
 - Fix each gap it reports that affects correctness or the ticket's requirements, commit, run your
   checks again, and ask it again with the new commit and commands. Run the slower suites again only
   where the fix touches what they cover; where you don't, give it too the commit at which they last

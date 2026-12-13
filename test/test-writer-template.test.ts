@@ -333,7 +333,11 @@ describe("the test writer's versions and the notes on them", () => {
       .join("")
   }
 
-  const before = latestVersion(promptChanges.filter((change) => change.section !== testsHeading))
+  /** The worker prompt's version before the Tests section's first change. */
+  const before =
+    Math.min(
+      ...promptChanges.filter((change) => change.section === testsHeading).map((c) => c.version),
+    ) - 1
 
   // Criterion 5.
   test("criterion 5: a project using the test writer hears of the Tests section's changes", async () => {

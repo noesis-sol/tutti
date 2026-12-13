@@ -55,9 +55,9 @@ import * as TestGit from "../src/testing/Git.ts"
 
 // The templates as their last recorded versions have them. A change to a template is a new version
 // of it: the first test fails until src/init/templates.ts records it.
-const promptTemplateSum = "09a43e102e5fdc3fe53e9720b25f9de3741a9d7a0987311db4a7c62a4295a21b"
+const promptTemplateSum = "0bd28cfa4abf51d4d48cf33217ef72ff6c4351b7f8ebb8fac663d2870fbc0a34"
 const testWriterTemplateSum = "64af71346afe207636dd6b4d15b835151b525138fb741580e88daa46f55de9b8"
-const verifierTemplateSum = "6dc18fd40773ba498b063ca6b4e2d5e9b0f346eec068f66d2716bc61be30486c"
+const verifierTemplateSum = "70710bb2a443c8aba9dfafdfd9247d26e940a8c76558637fd562272851c41393"
 
 const sum = (text: string): string => createHash("sha256").update(text).digest("hex")
 
@@ -515,7 +515,7 @@ describe("tutti init and the templates' versions", () => {
       "! templates  .tutti/worker-prompt.md is older than tutti's worker prompt template, which has since changed the opening, Criteria, Close, Working unattended and Verify: tutti init --update takes those sections",
     )
     expect(lines).toContain(
-      `! templates  ${verifierPath} is older than tutti's verifier template, which has since changed the opening, Its checks, How to verify and Rules: tutti init --update takes those sections`,
+      `! templates  ${verifierPath} is older than tutti's verifier template, which has since changed the opening, Its checks, How to verify, The checks and Rules: tutti init --update takes those sections`,
     )
     expect(summary.next).toContain("Take the templates' changes with: tutti init --update")
     expect((await settingsOf(project.repo)).templates).toEqual({

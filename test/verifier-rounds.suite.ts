@@ -108,6 +108,6 @@ describe("the verifier gives a check its time", () => {
     ]) {
       expect(rules).toContain(want)
     }
-    expect(agent).toContain("\ntools: Read, Grep, Glob, Bash\n")
+    expect(agent).toContain("\ntools: Read, Grep, Glob, Bash, Edit\n")
   })
 })

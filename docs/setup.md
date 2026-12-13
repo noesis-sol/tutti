@@ -514,13 +514,25 @@ The verifier is a subagent, `.claude/agents/verifier.md`, that checks a ticket's
 ticket in a fresh context: it reads the ticket and the commits naming it, quotes the worker's own
 passing check when the worker's commit is HEAD and nothing is uncommitted (else it runs the suites on
 what the change touches, leaving the whole suite to the merge check), checks each acceptance
-criterion, and answers `PASS` or `FAIL` with each gap it found. It changes nothing.
+criterion, and answers `PASS` or `FAIL` with each gap it found, then the report of its checks.
+Its checks trace the change's tests to the ticket's criteria: (a) the ticket's class is noted, a
+line of its notes that starts `Tests:`, and the diff fits it; (b) each criterion and failure case has
+a test that names it; (c) no commit but the test writer's `Criteria tests (<ID>)` ones changed the
+files those commits added (without such a commit, as where the project doesn't use the test writer,
+(c) has nothing to check); (d) each changed expectation of an existing test names a criterion that
+asks for it; and (e) it breaks the change: for each criterion it breaks the code that implements it
+in place, in the worker's worktree, one break at a time, runs that criterion's tests alone, which
+must fail, and restores the file with git after each. A test that still passes with its code broken
+is a gap; a criterion no code of the change implements is said to have no break. It ends by quoting
+`git status --porcelain`, empty, and `git rev-parse HEAD`, the commit the worker gave it. It
+changes nothing else: no commit, no `bd` update, no edit that outlives its break.
 
 `init` writes it when you choose it (or `--verifier`), filled in with the project's stack and checks,
 and adds a `## Verify` section to the worker prompt: before closing its ticket, a worker runs it,
-fixes the gaps it reports, and asks again with the earlier rounds' findings, three rounds at most;
-where a round disagrees with an earlier one (`DISAGREES WITH ROUND <n>:`), the worker asks you which
-holds rather than go round again. Each ticket then costs a
+checks that its worktree is clean and at the commit it gave once the verifier has answered,
+restoring it with git where it isn't, fixes the gaps it reports, and asks again with the earlier
+rounds' findings, three rounds at most; where a round disagrees with an earlier one
+(`DISAGREES WITH ROUND <n>:`), the worker asks you which holds rather than go round again. Each ticket then costs a
 subagent's run too. tutti runs the verifier in the foreground, whatever the worker asks for, so the
 worker's turn waits for its answer.
 

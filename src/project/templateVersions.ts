@@ -227,7 +227,16 @@ export const promptChanges: ReadonlyArray<TemplateChange> = [
     what: "when the seam changes once the implementation has begun, the test writer is called again and reads signatures only",
     marker: "When the seam changes once you have begun",
   },
+  {
+    version: 16,
+    section: verifyHeading,
+    what: "once the verifier has answered, the worker checks that its worktree is clean and at the commit it gave, and restores it with git where it isn't, as the verifier breaks the change in place",
+    marker: "check that your worktree is as you gave it",
+  },
 ]
+
+/** The heading of the verifier's section on the checks (a) to (e) of a change's tests. */
+export const checksHeading = "The checks"
 
 /** The changes to the verifier's template, verifier.md. */
 export const verifierChanges: ReadonlyArray<TemplateChange> = [
@@ -266,6 +275,36 @@ export const verifierChanges: ReadonlyArray<TemplateChange> = [
     section: "How to verify",
     what: "the slower suites' results at an earlier commit stand where nothing since touches what they cover, as the worker runs them once, after its last commit",
     marker: "where it gives an earlier commit at which",
+  },
+  {
+    version: 4,
+    section: "",
+    what: "it has Edit, to break the change in place",
+    marker: "tools: Read, Grep, Glob, Bash, Edit",
+  },
+  {
+    version: 4,
+    section: "How to verify",
+    what: "it tells whether each criterion has a test that would fail without the change by the checks (a) to (e)",
+    marker: "Tell it by the checks below, (a) to (e)",
+  },
+  {
+    version: 4,
+    section: checksHeading,
+    what: "it checks the ticket's class, a test naming each criterion and failure case, the criteria tests unchanged since the test writer's commits, and each changed expectation's criterion",
+    marker: "(c) The criteria tests as written",
+  },
+  {
+    version: 4,
+    section: checksHeading,
+    what: "it breaks the code implementing each criterion in place, one break at a time, runs that criterion's tests alone, restores the file with git, and quotes the clean tree and HEAD at the end",
+    marker: "(e) Breaking the change",
+  },
+  {
+    version: 4,
+    section: "Rules",
+    what: "its only edits are the breaks, each restored with git, and its answer gives the checks after the verdict",
+    marker: "none outlives its break",
   },
 ]
 
