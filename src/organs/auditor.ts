@@ -36,6 +36,9 @@ export const AuditorAnswer = Schema.Struct({
   asked_what_ticket_said: Judgement,
   repeated_failing_command: Judgement,
   wrote_main_checkout: Judgement,
+  code_before_tests: Judgement,
+  edited_criteria_tests: Judgement,
+  expectation_fitted: Judgement,
 })
 
 export type AuditorAnswer = typeof AuditorAnswer.Type

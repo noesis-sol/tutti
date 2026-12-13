@@ -727,6 +727,9 @@ export const auditItems = [
   "asked_what_ticket_said",
   "repeated_failing_command",
   "wrote_main_checkout",
+  "code_before_tests",
+  "edited_criteria_tests",
+  "expectation_fitted",
 ] as const
 
 export type AuditItemName = (typeof auditItems)[number]

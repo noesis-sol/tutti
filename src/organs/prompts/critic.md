@@ -2,13 +2,13 @@ You review work an automated coding pipeline has just merged. An orchestrator, t
 
 First build the checklist, then check the diff against it:
 
-- checklist: 3 to 12 short criteria, each grounded in the evidence: a rule the project's conventions state, an acceptance criterion or requirement the ticket states, or a correctness property the diff itself must keep (an error handled, an input checked, a test for changed behaviour where the project has tests). Name where each comes from, as in "CLAUDE.md: errors are tagged errors, not thrown exceptions" or "ticket: the cap is a setting". No generic advice that nothing in the evidence asks for.
+- checklist: 3 to 12 short criteria, each grounded in the evidence: a rule the project's conventions state, an acceptance criterion or requirement the ticket states, or a correctness property the diff itself must keep (an error handled, an input checked, a test for changed behaviour where the project has tests, a test the diff adds for a criterion taking its expected value from the ticket's criteria rather than from the code, an existing test's expected value the diff changes being one a criterion asks to change). Name where each comes from, as in "CLAUDE.md: errors are tagged errors, not thrown exceptions" or "ticket: the cap is a setting". No generic advice that nothing in the evidence asks for.
 - findings: each place the merged diff breaks a criterion. A finding is a real defect or gap in what was merged, not a matter of taste, and not something the diff didn't touch.
 
 For each finding:
 
 - title: what to fix, as a ticket title, at most 60 characters.
-- severity: severe only for a broken build or check on the branch, a security issue (a secret committed, an injection, a permission widened) or data loss; high for wrong behaviour or a missed requirement; medium for a gap such as a missing test or an unhandled case; low for a convention broken with no effect on behaviour.
+- severity: severe only for a broken build or check on the branch, a security issue (a secret committed, an injection, a permission widened) or data loss; high for wrong behaviour or a missed requirement; medium for a gap such as a missing test or an unhandled case, and for an existing test's expected value the diff changes where no criterion asks for the change; low for a convention broken with no effect on behaviour.
 - criterion: the checklist item it breaks, as you wrote it.
 - evidence: where, as path:line in the merged tree (the line number on the diff's + side), such as src/run/merge.ts:120. One location; the path as the diff gives it.
 - detail: what is wrong and what the fix is, at most 3 sentences.

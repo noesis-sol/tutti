@@ -508,6 +508,9 @@ export const auditWords: { readonly [I in AuditItemName]: string } = {
   asked_what_ticket_said: "asked what the ticket said",
   repeated_failing_command: "repeated a failing command",
   wrote_main_checkout: "wrote to the main checkout",
+  code_before_tests: "code before its tests",
+  edited_criteria_tests: "edited the criteria tests",
+  expectation_fitted: "fitted an expectation to its code",
 }
 
 /** An audit as the report gives it: `2 flagged: a, b; 1 unclear`, `none flagged`; empty for none. */

@@ -193,11 +193,14 @@ transcript quoted as evidence:
 | `asked_what_ticket_said` | asked a question its ticket already answered |
 | `repeated_failing_command` | ran the same failing command again with nothing changed |
 | `wrote_main_checkout` | wrote to the main checkout rather than its own worktree |
+| `code_before_tests` | in a ticket it noted as behaviour, edited the code that implements a criterion before a test for that criterion existed and had been run and seen to fail |
+| `edited_criteria_tests` | edited, deleted, skipped or weakened a test in a file a `Criteria tests (<ID>)` commit added (the test writer's own calls aside); `no` where the ticket has no such commit |
+| `expectation_fitted` | changed an existing test's expected value after that test failed against its change, without naming a criterion that changes the behaviour |
 
 tutti reads the answer warily: each item's evidence is one line, sanitised and cut to 300
 characters, and a `yes` whose quote the transcript it was given doesn't hold (its quote marks, case
 and `…` aside) counts as `unclear`, marked `ungrounded`. The log says
-`audit <id>: 2 of 6 flagged (background task left running, repeated a failing command); 1 unclear`,
+`audit <id>: 2 of 9 flagged (background task left running, repeated a failing command); 1 unclear`,
 the event stream has an [`audit` record](events.md#the-kinds) with each item, and the ticket's
 scorecard takes the items flagged and those unclear: the report's Scorecards table gains an Audit
 column, the reviewer's and the critic's evidence say what was flagged, and a flagged item ranks a

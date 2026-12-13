@@ -114,7 +114,7 @@ export const followEnds = (
     )
   })
 
-/** `  audit <id>: 2 of 6 flagged (a, b); 1 unclear`, or `none of 6 flagged`. */
+/** `  audit <id>: 2 of 9 flagged (a, b); 1 unclear`, or `none of 9 flagged`. */
 export const auditLine = (id: TicketId, items: ReadonlyArray<Judged>): Line => {
   const flagged = items.filter((each) => each.answer === "yes")
   const unclear = items.filter((each) => each.answer === "unclear").length

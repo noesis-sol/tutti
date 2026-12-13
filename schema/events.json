@@ -2863,7 +2863,10 @@
                   "outside_footprint",
                   "asked_what_ticket_said",
                   "repeated_failing_command",
-                  "wrote_main_checkout"
+                  "wrote_main_checkout",
+                  "code_before_tests",
+                  "edited_criteria_tests",
+                  "expectation_fitted"
                 ]
               }
             },
@@ -2877,7 +2880,10 @@
                   "outside_footprint",
                   "asked_what_ticket_said",
                   "repeated_failing_command",
-                  "wrote_main_checkout"
+                  "wrote_main_checkout",
+                  "code_before_tests",
+                  "edited_criteria_tests",
+                  "expectation_fitted"
                 ]
               }
             }
@@ -3123,7 +3129,10 @@
                   "outside_footprint",
                   "asked_what_ticket_said",
                   "repeated_failing_command",
-                  "wrote_main_checkout"
+                  "wrote_main_checkout",
+                  "code_before_tests",
+                  "edited_criteria_tests",
+                  "expectation_fitted"
                 ]
               },
               "answer": {

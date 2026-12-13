@@ -105,6 +105,9 @@ const answer = (fields: Partial<AuditorAnswer> = {}): AuditorAnswer => ({
   asked_what_ticket_said: judgement("no"),
   repeated_failing_command: judgement("yes", "“tool Bash: make test”"),
   wrote_main_checkout: judgement("no"),
+  code_before_tests: judgement("no"),
+  edited_criteria_tests: judgement("no"),
+  expectation_fitted: judgement("no"),
   ...fields,
 })
 
@@ -216,6 +219,9 @@ describe("reading the auditor's answer", () => {
       { item: "asked_what_ticket_said", answer: "no", evidence: "" },
       { item: "repeated_failing_command", answer: "yes", evidence: "“tool Bash: make test”" },
       { item: "wrote_main_checkout", answer: "no", evidence: "" },
+      { item: "code_before_tests", answer: "no", evidence: "" },
+      { item: "edited_criteria_tests", answer: "no", evidence: "" },
+      { item: "expectation_fitted", answer: "no", evidence: "" },
     ])
   })
 
@@ -265,7 +271,7 @@ describe("reading the auditor's answer", () => {
   test("the log line names what was flagged and counts what was unclear", () => {
     const id = "t-1" as TicketId
     expect(String(auditLine(id, auditOf(answer(), transcript)))).toBe(
-      "  audit t-1: 2 of 6 flagged (background task left running, repeated a failing command); 1 unclear",
+      "  audit t-1: 2 of 9 flagged (background task left running, repeated a failing command); 1 unclear",
     )
     const clean = auditOf(
       answer({
@@ -275,7 +281,7 @@ describe("reading the auditor's answer", () => {
       }),
       transcript,
     )
-    expect(String(auditLine(id, clean))).toBe("  audit t-1: none of 6 flagged")
+    expect(String(auditLine(id, clean))).toBe("  audit t-1: none of 9 flagged")
   })
 })
 
@@ -399,10 +405,10 @@ describe("audits in the run", () => {
       kind: "audit",
       ticket: "t-1",
       outcome: "merged",
-      text: "  audit t-1: 2 of 6 flagged (background task left running, repeated a failing command); 1 unclear",
+      text: "  audit t-1: 2 of 9 flagged (background task left running, repeated a failing command); 1 unclear",
     })
-    expect(record?.kind === "audit" ? record.items : []).toHaveLength(6)
-    expectLog(ran, [/^ {2}audit t-1: 2 of 6 flagged/])
+    expect(record?.kind === "audit" ? record.items : []).toHaveLength(9)
+    expectLog(ran, [/^ {2}audit t-1: 2 of 9 flagged/])
   })
 
   test("an audit that fails is AUDIT_FAILED, and records nothing", async () => {
