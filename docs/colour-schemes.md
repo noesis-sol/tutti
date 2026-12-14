@@ -22,7 +22,7 @@ Each role has a variant for light backgrounds and one for dark ones. In the `tut
 | Role | Light | Dark | Means |
 |---|---|---|---|
 | `live` | `#0E7490` | `#22D3EE` | live work: a picked-up ticket, a working worker, spinners, ticket IDs |
-| `done` | `#15803D` | `#4ADE80` | done: merged, completed, a worker's finished turn, `✓` |
+| `done` | `#15803D` | `#4ADE80` | done: merged, completed, a worker's finished turn, `✓`, what the full check's bar has filled and its count |
 | `notice` | `#A16207` | `#FACC15` | worth a look, nothing blocking: set aside, held back, resolving, fixing, testing (bold), retrying, usage, warnings, the stop question |
 | `needsYou` | `#B91C1C` | `#F87171` | needs you: blocked, a permission request or question waiting, stopped, a stop line |
 | `windingDown` | `#C2410C` | `#FB923C` | winding down, and only that |

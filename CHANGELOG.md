@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The full check's bar is in colour (§ 7.2, § 7.11; `src/ui/Card.tsx`'s `boxCheckSegments`; the maintainer, 2026-12-14): under `Completing the run`, and under `Starting the run` for a spec run's checks gate, the bar's filled cells and the count beside it are drawn in the scheme's `done`, green in the `tutti` scheme, where they were in the text's colour; the suite's name stays in the text's colour and the empty cells faint. Without colour (`NO_COLOR`) the line is as it was. A ticket's card keeps its 8-cell bar in the text's colour.
+
 ## [0.9.4] - 2026-12-14
 
 - `tutti init` offers the test writer (§ 8.3; `src/init/checks.ts`, `src/init/form.ts`, `src/init/init.ts`; tutti-jfcm.6): nothing wrote `.claude/agents/test-writer.md`, so no project could have it. The Checks step now asks, after the verifier, *Have a separate agent write each ticket's tests from its criteria?*, Yes offered, and `--test-writer` / `--test-writer=false` answer it. Chosen, init writes the test writer filled in with the project's stack and checks, puts the `## Tests` section in the worker prompt before `## Verify`, and records `templates.test_writer`, in the setup it writes as one; a file there is kept, and without a terminal or a flag nothing is written and the summary names `--test-writer`.

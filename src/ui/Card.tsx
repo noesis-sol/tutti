@@ -208,19 +208,20 @@ export const headOf = (
 ): Segments => headLine(cellsOf(card, theme, now, status), cardMark(card, theme, spin), noColumns)
 
 /**
- * A check's suite in `look`, the bar `bar` draws for its fill, and the count in `look`, a space
+ * A check's suite in `look`, the bar `bar` draws for its fill, and the count in `count`, a space
  * between each; the suite's name alone where there is no fill, and nothing where there is neither.
  */
 const checkLine = (
   shown: CheckShown,
   look: Look | null,
+  count: Look | null,
   bar: (fill: CheckFill) => Segments,
 ): Segments => {
   const { fill } = shown
   const parts: ReadonlyArray<Segments> = [
     shown.suite === null ? [] : [seg(shown.suite, look)],
     fill === null ? [] : bar(fill),
-    fill === null ? [] : [seg(fill.count, look)],
+    fill === null ? [] : [seg(fill.count, count)],
   ]
   return parts
     .filter((part) => part.length > 0)
@@ -236,7 +237,7 @@ const checkLine = (
  */
 export const checkSegments = (shown: CheckShown, theme: Theme): Segments => {
   const { dim, quiet } = theme.styles
-  return checkLine(shown, quiet, (fill) => {
+  return checkLine(shown, quiet, quiet, (fill) => {
     const filled = filledCells(fill.filled, gaugeCells)
     return [
       seg(marks.gaugeFull.repeat(filled)),
@@ -253,19 +254,21 @@ const shortestBar = 4
 
 /**
  * What the check running says in the box with no worker (§ 7.2), in `room` columns: as
- * checkSegments, in the text's own colour, its bar as long as the room left by the suite and the
- * count, up to longestBar, its filled cells in the text's colour and the rest faint.
+ * checkSegments, its suite in the text's own colour, its bar as long as the room left by the suite
+ * and the count, up to longestBar, its filled cells and its count `done`, what the check has got
+ * through, and the rest of the bar faint.
  */
 export const boxCheckSegments = (shown: CheckShown, theme: Theme, room: number): Segments => {
+  const { dim, done } = theme.styles
   // The line's width with a bar of one cell.
-  const besides = widthOf(checkLine(shown, null, () => [seg(marks.gaugeFull)]))
-  return checkLine(shown, null, (fill) => {
+  const besides = widthOf(checkLine(shown, null, done, () => [seg(marks.gaugeFull)]))
+  return checkLine(shown, null, done, (fill) => {
     const cells = Math.min(room - besides + 1, longestBar)
     if (cells < shortestBar) return []
     const filled = filledCells(fill.filled, cells)
     return [
-      seg(marks.gaugeFull.repeat(filled)),
-      seg(marks.gaugeEmpty.repeat(cells - filled), theme.styles.dim),
+      seg(marks.gaugeFull.repeat(filled), done),
+      seg(marks.gaugeEmpty.repeat(cells - filled), dim),
     ]
   })
 }

@@ -334,7 +334,7 @@ after it:
 ```
 
 The bar takes the room the line has, up to 48 cells, and shrinks in a narrow pane, the suite and
-the count kept whole; its filled part is in the text's colour and the rest faint. A suite that
+the count kept whole; its filled part and its count are green, the rest faint. A suite that
 counts nothing, and a check that counts nothing at all, fills the bar by the time it has run
 against the median of that check's recent passes, marked as an estimate, `tsc ━━━━──── ≈50%`; with
 no pass to go by there is no bar. A spec run's checks gate, before its tickets start, shows the

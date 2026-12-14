@@ -1,10 +1,12 @@
 // The box with no worker while the end-of-run full check runs (tutti-vxph): Current is titled
 // `Completing the run` (`Starting the run` for a spec run's checks gate), the box has no frame, its
 // text is in the text's own colour, and the check's bar is as long as its line has room for, up to
-// longestBar, the suite before it and the count after it whole. A ticket's card keeps its frame and
-// its merge check's 8-cell bar.
+// longestBar, the suite before it and the count after it whole, its filled cells and its count in
+// `done`'s green (the maintainer, 2026-12-14). A ticket's card keeps its frame and its merge check's
+// 8-cell bar, in the text's colour.
 
 import { describe, expect, test } from "bun:test"
+import { TextAttributes } from "@opentui/core"
 import { Effect } from "effect"
 import fc from "fast-check"
 import { tuttiScheme } from "../src/project/scheme.ts"
@@ -106,18 +108,61 @@ describe("the box's bar", () => {
     expect(text(boxCheckSegments(shownAt(424, null), theme, 30))).toBe(`${bar(11, 22)} 424/848`)
   })
 
-  test("its text and filled cells are in the text's colour, its empty cells faint", () => {
-    const segments = boxCheckSegments(shownAt(424), theme, 60)
-    const lookOf = (glyph: string) => segments.find((each) => each.text.startsWith(glyph))?.look
-    expect(lookOf("test")).toBeNull()
-    expect(lookOf("424/848")).toBeNull()
-    expect(lookOf("━")).toBeNull()
-    expect(lookOf("─")).toBe(theme.styles.dim)
+  test("its filled cells and its count are `done`, its suite the text's colour, its empty cells faint", () => {
+    for (const each of [theme, themeOf("light")]) {
+      const segments = boxCheckSegments(shownAt(424), each, 60)
+      const lookOf = (glyph: string) => segments.find((part) => part.text.startsWith(glyph))?.look
+      expect(lookOf("test")).toBeNull()
+      expect(lookOf("━")).toBe(each.styles.done)
+      expect(lookOf("424/848")).toBe(each.styles.done)
+      expect(lookOf("─")).toBe(each.styles.dim)
+      // The space between the parts is no part of the bar: it has no colour of its own.
+      expect(segments.filter((part) => part.text.trim() === "").map((part) => part.look)).toEqual([
+        null,
+        null,
+      ])
+    }
   })
 
-  test("a card's merge check keeps its 8 cells", () => {
+  test("the count is `done` with no bar beside it, and an estimate's as a count's", () => {
+    // Too little room for a bar: the suite and the count alone.
+    const narrow = boxCheckSegments(shownAt(424), theme, 14)
+    expect(narrow.find((part) => part.text === "424/848")?.look).toBe(theme.styles.done)
+    expect(narrow.find((part) => part.text === "test")?.look).toBeNull()
+    // A suite that counts nothing, 30 s into a check whose passes take 60 s.
+    const at = { suite: "tsc", progress: null }
+    const estimated = { ...shownAt(0), ...at, usual: 60, fill: fillOf(at, 13_000, 60, 43_000) }
+    const segments = boxCheckSegments(estimated, theme, 60)
+    expect(text(segments).endsWith(" ≈50%")).toBe(true)
+    expect(segments.find((part) => part.text === "≈50%")?.look).toBe(theme.styles.done)
+    expect(segments.find((part) => part.text.startsWith("━"))?.look).toBe(theme.styles.done)
+  })
+
+  test("a bar with nothing done has no filled cell, and a full one no empty cell", () => {
+    const none = boxCheckSegments(shownAt(0), theme, 60)
+    expect(none.some((part) => part.text.includes("━"))).toBe(false)
+    expect(none.find((part) => part.text === "0/848")?.look).toBe(theme.styles.done)
+    const all = boxCheckSegments(shownAt(848), theme, 60)
+    expect(all.some((part) => part.text.includes("─"))).toBe(false)
+    expect(all.find((part) => part.text.startsWith("━"))?.look).toBe(theme.styles.done)
+  })
+
+  test("without colour the filled cells and the count are the terminal's own, the empty cells faint", () => {
+    const plain = makeTheme(tuttiScheme, { appearance: "dark", depth: "truecolor", noColor: true })
+    const segments = boxCheckSegments(shownAt(424), plain, 60)
+    const filled = segments.find((part) => part.text.startsWith("━"))?.look
+    const empty = segments.find((part) => part.text.startsWith("─"))?.look
+    // No escape sequence at all: the cells as they are.
+    expect(filled?.paint("━━")).toBe("━━")
+    expect((filled?.attributes ?? 0) & TextAttributes.DIM).toBe(0)
+    expect((empty?.attributes ?? 0) & TextAttributes.DIM).toBe(TextAttributes.DIM)
+  })
+
+  test("a card's merge check keeps its 8 cells, its filled cells in the text's colour", () => {
     const segments = checkSegments({ ...shownAt(424), name: "merge check" }, theme)
     expect(text(segments)).toBe("test ━━━━──── 424/848")
+    expect(segments.find((part) => part.text.startsWith("━"))?.look).toBeNull()
+    expect(segments.find((part) => part.text === "424/848")?.look).toBe(theme.styles.quiet)
   })
 
   test("never runs past its room where the suite and count fit, and keeps the count whole", () => {
