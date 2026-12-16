@@ -115,4 +115,41 @@ fi
       ["a", "z", ""],
     )
   })
+
+  test("an item's command ending in ) is followed by ; as any other", () => {
+    const script = runner(`case "$M" in
+  a)
+    echo $(echo d)
+    (cd x && make)
+    make check
+    ;;
+esac
+`)
+    expect(runnerCommands(script)).toEqual([
+      'case "$M" in a) echo $(echo d); (cd x && make); make check ;; esac',
+    ])
+  })
+
+  test("a command ending in ) outside any case is followed by ;", () => {
+    const script = runner(`if true; then
+  echo $(date)
+  echo bar
+fi
+`)
+    expect(runnerCommands(script)).toEqual(["if true; then echo $(date); echo bar; fi"])
+  })
+
+  test("a pattern written with its opening ( is followed by a space", () => {
+    const body = `case "$M" in
+  (a)
+    echo foo
+    ;;
+  (*) echo other ;;
+esac
+`
+    expect(runnerCommands(runner(body))).toEqual([
+      'case "$M" in (a) echo foo ;; (*) echo other ;; esac',
+    ])
+    runsAsItsLines(body, ["a", "z"])
+  })
 })
