@@ -73,16 +73,19 @@ import { sleepAwake } from "../services/Wake.ts"
 import { branchOf, Worktrees } from "../services/Worktrees.ts"
 import {
   failedHow,
+  failureOf,
   flakyWarnings,
   loadedOf,
+  onceMoreIfSlept,
   outputKept,
   outputTo,
   recordedKeeping,
+  sleptOnceMore,
 } from "./check.ts"
 import { RunFibers } from "./fibers.ts"
 import { leftWarning, removeLeftWorktrees, worktreeWhy } from "./fullcheck.ts"
 import { Ledger } from "./ledger.ts"
-import { say, warn } from "./say.ts"
+import { info, say, warn } from "./say.ts"
 
 /** How the early check's worktrees' folder names start, under the worktrees' folder. */
 export const earlyFolderPrefix = "early-check-"
@@ -380,7 +383,7 @@ export const make = (options: EarlyOptions): Effect.Effect<EarlyChecks, never, E
             return yield* failed(early, set.ran.failure, outputKept(set), seconds)
           }
         }
-        const checked = yield* Effect.scoped(
+        const once = Effect.scoped(
           Effect.flatMap(outputTo({ id, worktree: path }, checkLogName, whose), (to) =>
             Effect.map(
               recordedKeeping(
@@ -399,6 +402,12 @@ export const make = (options: EarlyOptions): Effect.Effect<EarlyChecks, never, E
               (ran) => ({ ...ran, output: to.outputFile }),
             ),
           ),
+        )
+        const { last: checked } = yield* onceMoreIfSlept(
+          once,
+          ({ ran }) => failureOf(ran),
+          (sleeps) =>
+            info(line`${id}'s early check '${early.command}' failed ${sleptOnceMore(sleeps)}`, id),
         )
         if (Result.isFailure(checked.ran)) {
           return yield* failed(early, checked.ran.failure, outputKept(checked), seconds)

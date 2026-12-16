@@ -4,6 +4,8 @@
 // the worker left there can send it elsewhere. A passing check's FLAKY: lines are warnings naming the
 // ticket: it merges, but a test that passes only on a rerun is a bug nobody would see otherwise.
 // Interrupting the check kills its process group (Checks does), and nothing comes of it.
+// A check that failed while the machine slept runs once more before anything comes of it, as a test
+// runner's per-test timers count a sleep that tutti's limits don't (onceMoreIfSlept; tutti-o9qb).
 // The untracked files a check writes in the worktree are noted there (checkWrote.ts), so the merge can
 // remove the worktree with them.
 //
@@ -36,6 +38,7 @@ import { formatDuration } from "../project/configFile.ts"
 import type { TicketId } from "../services/Beads.ts"
 import {
   type CheckError,
+  type CheckFailed,
   type CheckPassed,
   type CheckResult,
   Checks,
@@ -48,11 +51,13 @@ import { EventStream } from "../services/EventStream.ts"
 import { type checkSuites, tenths } from "../services/events.ts"
 import { type Git, Sha, type StatusEntry } from "../services/Git.ts"
 import { Store } from "../services/Store.ts"
+import { type Sleep, Wake } from "../services/Wake.ts"
 import { runFolder, Worktrees } from "../services/Worktrees.ts"
 import { checkPassed, watchCheck } from "./checking.ts"
 import { noteWritten } from "./checkWrote.ts"
 import { keepFailedOutput } from "./keptChecks.ts"
-import { warn } from "./say.ts"
+import { info, warn } from "./say.ts"
+import { sleepTimes } from "./slept.ts"
 
 /** How a ticket's merge check went. */
 export type Checked = Data.TaggedEnum<{
@@ -179,6 +184,57 @@ export const recordedKeeping = <R>(
     })
     return { ran, kept }
   })
+
+/** What onceMoreIfSlept gives of a check it ran once or twice. */
+export interface SleptOnce<A> {
+  /** What its last run gave. */
+  readonly last: A
+  /** Whether it ran once more, as its first run failed while the machine slept. */
+  readonly again: boolean
+  /** The machine's sleeps during its last run where it ran once more and failed again. */
+  readonly slept: ReadonlyArray<Sleep>
+}
+
+/**
+ * Runs `check`, one run of a check, and once more where it failed (CheckFailed, the failure
+ * `failureOf` picks out of what it gives) while the machine slept, from its start to its end, after
+ * `onceMore` says so of those sleeps and that failure: tutti's own limits don't count a sleep, but a test runner's
+ * per-test timers do, and fail tests that are fine (tutti-ubbq, tutti-o9qb). A check that timed out
+ * or couldn't run, or failed with no sleep during it, runs once; a second run never runs a third.
+ */
+export const onceMoreIfSlept = <A, E, R, R2>(
+  check: Effect.Effect<A, E, R>,
+  failureOf: (ran: A) => CheckError | undefined,
+  onceMore: (sleeps: ReadonlyArray<Sleep>, failed: CheckFailed) => Effect.Effect<void, never, R2>,
+): Effect.Effect<SleptOnce<A>, E, R | R2> =>
+  Effect.gen(function* () {
+    const wake = yield* Wake
+    const run = Effect.gen(function* () {
+      const from = yield* Clock.currentTimeMillis
+      const ran = yield* check
+      const failure = failureOf(ran)
+      return { ran, failure, sleeps: failure === undefined ? [] : yield* wake.sleepsSince(from) }
+    })
+    const first = yield* run
+    if (first.failure?._tag !== "CheckFailed" || first.sleeps.length === 0) {
+      return { last: first.ran, again: false, slept: [] }
+    }
+    yield* onceMore(first.sleeps, first.failure)
+    const second = yield* run
+    return { last: second.ran, again: true, slept: second.sleeps }
+  })
+
+/** The failure of `ran`, a check's outcome as Effect.result gives it, if it failed. */
+export const failureOf = (ran: Result.Result<unknown, CheckError>): CheckError | undefined =>
+  Result.isFailure(ran) ? ran.failure : undefined
+
+/** Said of a check that failed while the machine slept, `sleeps`, before it runs once more. */
+export const sleptOnceMore = (sleeps: ReadonlyArray<Sleep>): string =>
+  `while the machine slept (${sleepTimes(sleeps)}): its tests' own time limits may count a sleep, so it runs once more`
+
+/** Said of a check run once more for a sleep that failed while the machine slept again, `slept`. */
+export const sleptAgain = (slept: ReadonlyArray<Sleep>): string =>
+  `while the machine slept again (${sleepTimes(slept)}), so it may not be a real failure`
 
 /** RunOptions' `loaded`, where it is given. */
 export const loadedOf = (loaded: Effect.Effect<boolean> | undefined): Pick<RunOptions, "loaded"> =>
@@ -438,7 +494,7 @@ export const checkOnce = (
 ): Effect.Effect<Checked, never, AppConfig | Checks | Git | Worktrees | Log | EventStream> =>
   Effect.gen(function* () {
     const checks = yield* Checks
-    return yield* Effect.scoped(
+    const once = Effect.scoped(
       Effect.gen(function* () {
         const to = yield* outputTo(ticket, checkLogName, "the check's")
         // Its card's bar, where the run shows one: the check says where it is as it goes.
@@ -462,17 +518,28 @@ export const checkOnce = (
             keep: { worktree: ticket.worktree, name: checkLogName },
           },
         )
-        if (ran._tag === "Failure") {
-          return Checked.Failed({ error: ran.failure, output: to.outputFile, kept })
-        }
-        const result = ran.success
-        const after = status === undefined ? {} : { after: status }
-        if (result._tag === "NoCheckCommand") return Checked.Unchecked(after)
-        const what = line`${ticket.id}'s check '${result.command}'`
-        for (const warning of flakyWarnings(what, result)) {
-          yield* warn(warning, ticket.id)
-        }
-        return Checked.Passed({ command: result.command, ...after })
+        return { ran, kept, output: to.outputFile, status }
       }),
     )
+    const whose = (error: CheckError) => line`${ticket.id}'s check '${error.command}' failed`
+    const { last, slept } = yield* onceMoreIfSlept(
+      once,
+      ({ ran }) => failureOf(ran),
+      (sleeps, failed) => info(line`${whose(failed)} ${sleptOnceMore(sleeps)}`, ticket.id),
+    )
+    const { ran, kept, output, status } = last
+    if (ran._tag === "Failure") {
+      if (slept.length > 0) {
+        yield* info(line`${whose(ran.failure)} again ${sleptAgain(slept)}`, ticket.id)
+      }
+      return Checked.Failed({ error: ran.failure, output, kept })
+    }
+    const result = ran.success
+    const after = status === undefined ? {} : { after: status }
+    if (result._tag === "NoCheckCommand") return Checked.Unchecked(after)
+    const what = line`${ticket.id}'s check '${result.command}'`
+    for (const warning of flakyWarnings(what, result)) {
+      yield* warn(warning, ticket.id)
+    }
+    return Checked.Passed({ command: result.command, ...after })
   })

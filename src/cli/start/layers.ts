@@ -170,8 +170,8 @@ export const runLayers = (started: Started, at: string, sink: Sink) =>
 
 /**
  * The services --overnight's pre-flight runs on, for the run `started` describes: bd, the log, the
- * worktrees and the checks for the merge check on the base, and the usage probe, billed as workers
- * are, each built for the pre-flight alone, before the run's own.
+ * worktrees and the checks for the merge check on the base, the machine's sleeps, and the usage
+ * probe, billed as workers are, each built for the pre-flight alone, before the run's own.
  */
 export const preflightLayers = (started: Started) => {
   const { config } = started
@@ -190,5 +190,11 @@ export const preflightLayers = (started: Started) => {
     Worktrees.layer({ repo, root: config.worktrees, base: started.base }),
     Checks.layer,
     UsageProbe.layer.pipe(Layer.provide(ClaudeCode.layer), Layer.provideMerge(OrganCost.layer)),
-  ).pipe(Layer.provideMerge(first), Layer.provideMerge(BunServices.layer))
+  ).pipe(
+    Layer.provideMerge(first),
+    // The machine's sleeps: the merge check's limit leaves them out, and one that failed across a
+    // sleep runs once more.
+    Layer.provideMerge(wakeLayer),
+    Layer.provideMerge(BunServices.layer),
+  )
 }

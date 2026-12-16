@@ -40,15 +40,24 @@ import {
 import { EventStream } from "../services/EventStream.ts"
 import type { fullCheckOutcomes } from "../services/events.ts"
 import { Git, type GitError, gitWhy, type Sha, shortHash } from "../services/Git.ts"
-import { type Sleep, Wake } from "../services/Wake.ts"
+import type { Sleep } from "../services/Wake.ts"
 import { runFolder, Worktrees } from "../services/Worktrees.ts"
 import { ellipsis } from "../text/marks.ts"
 import { escapeMarkdown, sanitizeLine } from "../text/sanitize.ts"
-import { flakyWarnings, howFailed, outputTo, recorded, saidOf } from "./check.ts"
+import {
+  failureOf,
+  flakyWarnings,
+  howFailed,
+  onceMoreIfSlept,
+  outputTo,
+  recorded,
+  saidOf,
+  sleptAgain,
+  sleptOnceMore,
+} from "./check.ts"
 import { fullCheckKey, watchCheck } from "./checking.ts"
 import type { TicketPhase } from "./phase.ts"
 import { say, warn } from "./say.ts"
-import { sleepTimes } from "./slept.ts"
 
 /** Marks the ticket filed for a suite the full check failed in (§ 11). */
 export const fullCheckLabel = "check-full"
@@ -297,7 +306,6 @@ export const fullCheck = (options: FullCheckOptions): Effect.Effect<FullChecked,
     const git = yield* Git
     const worktrees = yield* Worktrees
     const logs = yield* Log
-    const wake = yield* Wake
     const { base } = options
     const { full } = yield* checksNow
     const setup = {
@@ -358,33 +366,30 @@ export const fullCheck = (options: FullCheckOptions): Effect.Effect<FullChecked,
         }
         yield* show("check", command)
       }
-      // One run of the check, and the machine's sleeps from its start to its end.
-      const runCheck = Effect.gen(function* () {
-        const from = yield* Clock.currentTimeMillis
-        const ran = yield* Effect.scoped(
-          Effect.gen(function* () {
-            const to = yield* outputTo({ worktree: path }, fullCheckLogName, "the full check's")
-            // Current's box draws its bar from what it says of itself as it goes (§ 7.2).
-            const watched = yield* watchCheck(fullCheckKey, "full check", "full")
-            return yield* recorded("full", undefined, checks.full({ cwd: path, ...to, ...watched }))
-          }),
-        )
-        return { ran, sleeps: yield* wake.sleepsSince(from) }
-      })
-      let { ran, sleeps } = yield* runCheck
-      const rerun = Result.isFailure(ran) && ran.failure._tag === "CheckFailed" && sleeps.length > 0
-      if (rerun) {
-        yield* logs.write(
-          ticketLine(
-            Tag.fullCheck,
-          )`'${command}' failed on ${base} at ${shortHash(at)} while the machine slept (${sleepTimes(sleeps)}): its tests' own time limits may count a sleep, so it runs once more`,
-        )
-        yield* show("check", command)
-        ;({ ran, sleeps } = yield* runCheck)
-      }
+      const once = Effect.scoped(
+        Effect.gen(function* () {
+          const to = yield* outputTo({ worktree: path }, fullCheckLogName, "the full check's")
+          // Current's box draws its bar from what it says of itself as it goes (§ 7.2).
+          const watched = yield* watchCheck(fullCheckKey, "full check", "full")
+          return yield* recorded("full", undefined, checks.full({ cwd: path, ...to, ...watched }))
+        }),
+      )
+      const {
+        last: ran,
+        again: rerun,
+        slept,
+      } = yield* onceMoreIfSlept(once, failureOf, (sleeps) =>
+        Effect.andThen(
+          logs.write(
+            ticketLine(
+              Tag.fullCheck,
+            )`'${command}' failed on ${base} at ${shortHash(at)} ${sleptOnceMore(sleeps)}`,
+          ),
+          show("check", command),
+        ),
+      )
       const ms = yield* elapsed
       if (Result.isFailure(ran)) {
-        const slept = rerun && sleeps.length > 0 ? sleeps : []
         return yield* failed(options, at, ms, ran.failure, path, fullCheckLogName, slept)
       }
       const again = rerun ? ", run once more: it failed while the machine slept" : ""
@@ -554,13 +559,6 @@ const failed = (
     )
     return { outcome, at, took: ms, suite, output, end, ...filing, text } satisfies FullChecked
   })
-
-/**
- * What a full check run once more for a sleep says of its second failure across a sleep, `slept`:
- * `while the machine slept again (14:02-14:39), so it may not be a real failure`.
- */
-const sleptAgain = (slept: ReadonlyArray<Sleep>): string =>
-  `while the machine slept again (${sleepTimes(slept)}), so it may not be a real failure`
 
 /**
  * Files a P2 bug labelled check-full for `suite`, which the full check failed in, with the lines of

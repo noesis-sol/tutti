@@ -45,7 +45,14 @@ import type { Theme } from "../ui/theme.ts"
 import { answerLimit, notAskedText, unansweredText, within } from "./answerLimit.ts"
 import { askRulesFound, workerSettingsFiles } from "./askRules.ts"
 import type { BatteryReading } from "./battery.ts"
-import { howFailed, saidOf } from "./check.ts"
+import {
+  failureOf,
+  howFailed,
+  onceMoreIfSlept,
+  saidOf,
+  sleptAgain,
+  sleptOnceMore,
+} from "./check.ts"
 import { type KeepAwakePlan, lidNote } from "./keepAwake.ts"
 import { busyLoad, type Kernel } from "./load.ts"
 import { gb, heaviest, largeVMs, memoryGB, type NamedProcess, vmMemory } from "./processes.ts"
@@ -763,15 +770,24 @@ export const baseCheck = (started: Started, say: Say) =>
         const setup = config.settings.checks.setup.command
         if (setup !== null) {
           const set = yield* Effect.result(checks.setup({ ...to, before: "fast" }))
-          if (Result.isFailure(set)) return { what: `the setup '${setup}'`, error: set.failure }
+          if (Result.isFailure(set)) {
+            return Result.fail({ what: `the setup '${setup}'`, error: set.failure, slept: [] })
+          }
         }
-        // The base's head is no change since main: the merge check checks the whole of it.
-        const checked = yield* Effect.result(
-          checks.fast({ ...to, env: { [wholeCheckVariable]: "1" } }),
+        // The base's head is no change since main: the merge check checks the whole of it. A rerun
+        // writes its output after the first run's.
+        const { last, again, slept } = yield* onceMoreIfSlept(
+          Effect.result(checks.fast({ ...to, env: { [wholeCheckVariable]: "1" } })),
+          failureOf,
+          (sleeps) =>
+            logs.write(
+              line`overnight pre-flight: the merge check '${command}' failed on ${base} at ${at} ${sleptOnceMore(sleeps)}`,
+            ),
         )
-        return Result.isFailure(checked)
-          ? { what: `the merge check '${command}'`, error: checked.failure }
-          : null
+        // Whether it ran once more, or what failed.
+        return Result.isFailure(last)
+          ? Result.fail({ what: `the merge check '${command}'`, error: last.failure, slept })
+          : Result.succeed(again)
       }),
     )
     const outcome = yield* Effect.result(ran).pipe(
@@ -791,15 +807,21 @@ export const baseCheck = (started: Started, say: Say) =>
       )
     }
     const took = duration((yield* Clock.currentTimeMillis) - began)
-    if (outcome.success === null) {
+    const checked = outcome.success
+    if (Result.isSuccess(checked)) {
+      const again = checked.success ? ", run once more: it failed while the machine slept" : ""
       return yield* ended(
-        passed(`the merge check '${command}' passes on ${base} at ${at} (${took})`),
+        passed(`the merge check '${command}' passes on ${base} at ${at} (${took})${again}`),
       )
     }
-    const { what, error } = outcome.success
+    const { what, error, slept } = checked.failure
+    const asleep =
+      slept.length === 0
+        ? ""
+        : `; it ran once more, as it failed while the machine slept, and failed ${sleptAgain(slept)}`
     return yield* ended(
       failed(
-        `${what} ${howFailed(error)} on ${base} at ${at}, so every ticket's merge would fail${saidShort(error)} (the whole output: ${outputFile}). Fix it on ${base} first`,
+        `${what} ${howFailed(error)} on ${base} at ${at}, so every ticket's merge would fail${saidShort(error)} (the whole output: ${outputFile})${asleep}. Fix it on ${base} first`,
       ),
     )
   })
