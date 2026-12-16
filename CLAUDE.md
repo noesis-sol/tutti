@@ -197,7 +197,11 @@ _Add a brief overview of your project architecture_
   check-own picks on any change (`test/check-own-tree-readers.test.ts`), which would bring its
   part's suites to every merge check. A part's suites are merged only where the full check's saving
   beats what the merge checks lose (tutti-qw6e, which merged 404 files into 74 and has the figures
-  in its notes). A new test may start as a file of its own.
+  in its notes). A new test may start as a file of its own. A behaviour change's tests are written
+  from its ticket's acceptance criteria before the code, by the test-writer subagent
+  (`.claude/agents/test-writer.md`) where a session has it. An expected value never comes from the
+  code under change, neither from running it nor from reading it. An existing expectation changes
+  only where a criterion says the behaviour changes.
 - **Tests' environment.** `scripts/test.sh` gives the suites a PATH without claude, bd, brew, tmux,
   herdr or cmux, none of the terminal's or a Claude Code session's variables, and `TUTTI_NOTIFY=0`,
   so no tutti a test spawns shows a desktop notification. Tests read it

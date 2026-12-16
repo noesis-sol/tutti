@@ -57,6 +57,33 @@ You are responsible for exactly one Beads ticket: TICKET_ID. Do not work on any 
   follow-up that restructures code most tickets touch (splitting or moving a shared file)
   `--labels solo`, so it runs with no other ticket beside it.
 
+## Criteria
+- Before you change any code, classify the ticket and note the class on it in one line
+  (`bd update TICKET_ID --append-notes "Tests: ..."`): `Tests: behaviour (<why>)` where what the
+  software does changes (a feature, a bug fix), `Tests: refactor (<why>)` where the code changes
+  and what it does must not, `Tests: none (<why>)` where nothing that runs changes (docs, comments,
+  formatting).
+- Before you change any code, settle a behaviour ticket's acceptance criteria in the ticket
+  (`bd update TICKET_ID --acceptance "<the criteria>"`): numbered; each observable from outside the
+  code that implements it (an output, a line, a state, an error), with its expected values where it
+  has any, and with its failure cases, what must be refused, left alone or fail, and its
+  boundaries, or `Failure cases: none.` Take them from the ticket as it was written: make them
+  testable, and add no requirement its description doesn't support. A case no criterion decides
+  is a question to the maintainer (see Close) when the ticket's point depends on it; otherwise note
+  it on the ticket (`Undecided: <the case>`) and give it no test. Never guess it.
+- Where the project has test suites, write a behaviour ticket's tests
+  from its criteria, before the code that makes them pass. Where they need names that don't exist
+  yet (a function, a flag, a line's text), commit those first, as a seam with no behaviour:
+  signatures, types, stubs that fail when called. Run the tests and see each fail, for the missing
+  behaviour rather than an import or a syntax error, before you write the code. An expected value
+  never comes from running or reading the code under change.
+- An existing test's expected value changes only where a criterion says the behaviour changes, and
+  the commit's message names that criterion. A refactor changes no expectation. Where code a
+  refactor moves has no test, write pinning tests before the move, named as pinning current
+  behaviour, which pass before it and after.
+- A follow-up you file carries its acceptance criteria in the same form, numbered and each with its
+  failure cases (`bd create ... --acceptance "<the criteria>"`).
+
 ## Close
 - Close the ticket only when your checks pass after your last change.
 - If a change can only be verified by CI (for example `.github/workflows/`, or a platform the
@@ -111,12 +138,40 @@ You are responsible for exactly one Beads ticket: TICKET_ID. Do not work on any 
 
 When you are finished, say DONE and stop.
 
+## Tests
+- A behaviour ticket's criteria tests are written by the test-writer subagent (.claude/agents/test-writer.md),
+  not by you: it reads the ticket in a fresh context, so that a misreading of yours is not in both
+  the tests and the code. Once the criteria are settled, and before you call it, commit the seam:
+  the names its tests need that don't exist yet (a function, a flag, a line's text), with no
+  behaviour: signatures, types, stubs that fail when called.
+- Call it in the foreground with the ticket's ID, TICKET_ID, and nothing of your plan or reasoning,
+  and wait for its answer. Change nothing while it runs: it shares your worktree and must not see
+  the implementation. An answer that starts `NO TESTS:` sends you back to the criteria: settle
+  them in the ticket, as under Criteria, and call it again.
+- An answer that starts `TESTS <commit>` gives each criterion's tests:
+  implement until its tests pass.
+  Never edit, delete, skip or weaken a test a `Criteria tests (TICKET_ID)` commit added; add tests
+  of your own in other files where you want more.
+- A criteria test you believe wrong goes back to it: call it again with
+  the criterion's number, the test's output and what the criterion says. It changes the test in a
+  new `Criteria tests (TICKET_ID)` commit, or answers `STANDS:` and why.
+  A second disagreement on the same test is a question to the maintainer, as under Close.
+- When the seam changes once you have begun the implementation (a name renamed, a signature
+  changed), commit the new seam and call it again, telling it the implementation has begun and to
+  read signatures only.
+
 ## Verify
 - Before you close the ticket, once your checks pass after your last commit, have the verifier
   subagent (.claude/agents/verifier.md) check your change: give it the ticket's ID, TICKET_ID, the
   commit at which your checks passed (`git rev-parse HEAD`), the commands you ran there, and the
   file their output is in where you kept one, so that it needn't run them again; nothing of your
   reasoning. Run it in the foreground and wait for its answer.
+- Once it has answered, before anything else, check that your worktree is as you gave it, as it
+  breaks your change in place to see its tests fail: that `git status --porcelain` prints nothing
+  and `git rev-parse HEAD` is the commit you gave it.
+  Where either differs, restore it with git: `git checkout -- <file>` for a file it changed,
+  `git reset --hard <that commit>` where HEAD moved, and remove by its literal path a file it
+  added.
 - Fix each gap it reports that affects correctness or the ticket's requirements, commit, run your
   checks again, and ask it again with the new commit and commands. Run the slower suites again only
   where the fix touches what they cover; where you don't, give it too the commit at which they last

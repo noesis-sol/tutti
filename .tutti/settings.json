@@ -35,8 +35,9 @@
     "model": "opus"
   },
   "templates": {
-    "worker_prompt": 13,
-    "verifier": 3,
+    "worker_prompt": 16,
+    "verifier": 4,
+    "test_writer": 1,
     "check_suite_skill": 1
   }
 }

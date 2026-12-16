@@ -126,6 +126,15 @@ bd prime                # Refresh Beads context
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
 
+## Conventions
+
+The project's conventions are in CLAUDE.md; its Tests convention says, as here:
+
+- **Tests.** A behaviour change's tests are written from its ticket's acceptance criteria before the
+  code, by the test-writer subagent (`.claude/agents/test-writer.md`) where a session has it. An
+  expected value never comes from the code under change, neither from running it nor from reading
+  it. An existing expectation changes only where a criterion says the behaviour changes.
+
 ## Effect
 
 Effect's guide and source for the installed version are in `node_modules/effect`: `AGENTS.md`
