@@ -338,14 +338,33 @@ const blockDepth = (bare: string): number => {
 const continues = (bare: string): boolean => /(\\|\||&&)\s*$/.test(bare)
 
 /**
+ * Whether `bare` ends with a case item's pattern: its `)`, the first one closing nothing since the
+ * case's `in` or the last item's `;;`, an optional `(` before the pattern left out.
+ */
+const endsWithPattern = (bare: string): boolean => {
+  const trimmed = bare.trimEnd()
+  if (!trimmed.endsWith(")")) return false
+  const starts = [...trimmed.matchAll(/(?:^|[\s;&|])in(?=\s|$)|;;/g)]
+  const item = starts.at(-1)
+  if (item === undefined) return false
+  const pattern = trimmed.slice((item.index ?? 0) + item[0].length).replace(/^\s*\(/, "")
+  let depth = 0
+  for (let at = 0; at < pattern.length; at++) {
+    if (pattern[at] === "(") depth++
+    if (pattern[at] === ")" && --depth < 0) return at === pattern.length - 1
+  }
+  return false
+}
+
+/**
  * How a line follows `before`, the lines of its command so far, joined on one: after a word or
- * operator that takes one after it, or before a case item's `;;`, a space; else a `;`.
+ * operator that takes one after it, after a case item's pattern, or before its `;;`, a space; else
+ * a `;`.
  */
 const joiner = (before: string, line: string): string => {
   const bare = shellCode(before).bare
   const last = bare.trim().split(/\s+/).at(-1) ?? ""
-  const caseItem = (bare.match(/\(/g) ?? []).length < (bare.match(/\)/g) ?? []).length
-  return caseItem ||
+  return endsWithPattern(bare) ||
     line.startsWith(";;") ||
     /(;|&|\||\{|\()$/.test(last) ||
     ["then", "do", "else", "in"].includes(last)
