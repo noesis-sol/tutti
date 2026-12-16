@@ -265,9 +265,14 @@ const liveQueueTwoAndInterrupt = (log: string, settled: WorkerState["_tag"]) =>
       c,
       receipt,
       states: states.map((s) => s._tag),
-      // The start's own requests aside: its initialize, and mcp_status for the setup check.
+      // The start's own requests aside: its initialize, and mcp_status for the setup check; and
+      // get_context_usage, which the host asks after each finished turn, the interrupted one too,
+      // beside the reader, so it may or may not have reached the fake by now.
       requests: requestsRead(log).filter(
-        (r) => r.subtype !== "initialize" && r.subtype !== "mcp_status",
+        (r) =>
+          r.subtype !== "initialize" &&
+          r.subtype !== "mcp_status" &&
+          r.subtype !== "get_context_usage",
       ),
       ...(yield* transcript),
     }
