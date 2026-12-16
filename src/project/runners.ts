@@ -281,30 +281,136 @@ const isMarkerLine = (line: string): boolean => {
 }
 
 /**
+ * A line of shell as code: `code` without the comment it ends with, and `bare`, the same with what
+ * is quoted or escaped blanked, for its words and operators.
+ */
+const shellCode = (line: string): { readonly code: string; readonly bare: string } => {
+  let bare = ""
+  let quote = ""
+  for (let at = 0; at < line.length; at++) {
+    const char = line[at] ?? ""
+    if (quote === "'") {
+      if (char === "'") quote = ""
+      bare += " "
+    } else if (char === "\\" && at + 1 < line.length) {
+      bare += "  "
+      at++
+    } else if (quote === '"') {
+      if (char === '"') quote = ""
+      bare += " "
+    } else if (char === "'" || char === '"') {
+      quote = char
+      bare += " "
+    } else if (char === "#" && (at === 0 || /[\s;&|()]/.test(line[at - 1] ?? ""))) {
+      return { code: line.slice(0, at).trimEnd(), bare: bare.trimEnd() }
+    } else {
+      bare += char
+    }
+  }
+  return { code: line, bare }
+}
+
+const blockOpeners = new Set(["if", "case", "for", "while", "until", "select"])
+const blockClosers = new Set(["fi", "esac", "done"])
+/** The reserved words a command can follow in its list: the next word starts the command. */
+const leadingWords = new Set(["then", "do", "else", "elif", "!"])
+
+/**
+ * How many shell blocks a line opens, less those it closes: if/fi, case/esac, the loops' do/done,
+ * and braces' groups and functions' bodies.
+ */
+const blockDepth = (bare: string): number => {
+  let depth = 0
+  for (const command of bare.split(/[;&|]+/)) {
+    const words = command.trim().split(/\s+/)
+    const first = words.find((word) => !leadingWords.has(word)) ?? ""
+    if (blockOpeners.has(first)) depth++
+    if (blockClosers.has(first)) depth--
+  }
+  for (const word of bare.split(/[\s;&|]+/)) {
+    if (word === "{") depth++
+    if (word === "}") depth--
+  }
+  return depth
+}
+
+/** Whether a line's command goes on on the next line: it ends with \, a pipe or && or ||. */
+const continues = (bare: string): boolean => /(\\|\||&&)\s*$/.test(bare)
+
+/**
+ * How a line follows `before`, the lines of its command so far, joined on one: after a word or
+ * operator that takes one after it, or before a case item's `;;`, a space; else a `;`.
+ */
+const joiner = (before: string, line: string): string => {
+  const bare = shellCode(before).bare
+  const last = bare.trim().split(/\s+/).at(-1) ?? ""
+  const caseItem = (bare.match(/\(/g) ?? []).length < (bare.match(/\)/g) ?? []).length
+  return caseItem ||
+    line.startsWith(";;") ||
+    /(;|&|\||\{|\()$/.test(last) ||
+    ["then", "do", "else", "in"].includes(last)
+    ? " "
+    : "; "
+}
+
+/**
+ * A runner's lines, a command each: a shell block (if/fi, case/esac, a loop, a group in braces) or a
+ * command that goes on over lines, joined on one, without the comments they end with.
+ */
+const commandsOf = (lines: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const commands: Array<string> = []
+  let held: Array<string> = []
+  let depth = 0
+  for (const line of lines) {
+    const { bare } = shellCode(line)
+    held.push(line)
+    depth = Math.max(0, depth + blockDepth(bare))
+    if (depth > 0 || continues(bare)) continue
+    commands.push(
+      held.length === 1
+        ? line
+        : held
+            .map((each) => shellCode(each).code)
+            .reduce((command, each) => {
+              if (command === "") return each
+              if (shellCode(command).bare.endsWith("\\"))
+                return `${command.slice(0, -1).trimEnd()} ${each}`
+              return `${command}${joiner(command, each)}${each}`
+            }, ""),
+    )
+    held = []
+  }
+  if (held.length > 0) commands.push(held.map((each) => shellCode(each).code).join("; "))
+  return commands
+}
+
+/**
  * The commands a runner's script runs, a line each, for a question or the verifier to show: its
  * lines without the comments and what init writes around the suites (set -e, the cd, the lock, the
- * subshells' parentheses, the SUITE: lines).
+ * subshells' parentheses, the SUITE: lines), a shell block or a command over several lines on one.
  */
 export const runnerCommands = (script: string): ReadonlyArray<string> =>
-  script
-    .replace(progressCopy, "")
-    .replace(lockFunctions, "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(
-      (line) =>
-        !(
-          line === "" ||
-          line.startsWith("#") ||
-          line === "set -e" ||
-          line === `cd "$(dirname "$0")/.."` ||
-          line === "(" ||
-          line === ")" ||
-          line === "unlock" ||
-          (line.startsWith("lock ") && !/[;&|]/.test(line)) ||
-          isMarkerLine(line)
-        ),
-    )
+  commandsOf(
+    script
+      .replace(progressCopy, "")
+      .replace(lockFunctions, "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(
+        (line) =>
+          !(
+            line === "" ||
+            line.startsWith("#") ||
+            line === "set -e" ||
+            line === `cd "$(dirname "$0")/.."` ||
+            line === "(" ||
+            line === ")" ||
+            line === "unlock" ||
+            (line.startsWith("lock ") && !/[;&|]/.test(line)) ||
+            isMarkerLine(line)
+          ),
+      ),
+  )
 
 /**
  * Whether a runner's script, init's or the project's own, runs no command but `exit 0`: a
