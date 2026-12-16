@@ -353,64 +353,58 @@ const joiner = (before: string, line: string): string => {
     : "; "
 }
 
-/**
- * A runner's lines, a command each: a shell block (if/fi, case/esac, a loop, a group in braces) or a
- * command that goes on over lines, joined on one, without the comments they end with.
- */
-const commandsOf = (lines: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const commands: Array<string> = []
-  let held: Array<string> = []
-  let depth = 0
-  for (const line of lines) {
-    const { bare } = shellCode(line)
-    held.push(line)
-    depth = Math.max(0, depth + blockDepth(bare))
-    if (depth > 0 || continues(bare)) continue
-    commands.push(
-      held.length === 1
-        ? line
-        : held
-            .map((each) => shellCode(each).code)
-            .reduce((command, each) => {
-              if (command === "") return each
-              if (shellCode(command).bare.endsWith("\\"))
-                return `${command.slice(0, -1).trimEnd()} ${each}`
-              return `${command}${joiner(command, each)}${each}`
-            }, ""),
-    )
-    held = []
-  }
-  if (held.length > 0) commands.push(held.map((each) => shellCode(each).code).join("; "))
-  return commands
-}
+/** A command's lines on one, without the comments they end with. */
+const joined = (lines: ReadonlyArray<string>): string =>
+  lines
+    .map((line) => shellCode(line).code)
+    .reduce((command, line) => {
+      if (command === "") return line
+      if (shellCode(command).bare.endsWith("\\")) return `${command.slice(0, -1).trimEnd()} ${line}`
+      return `${command}${joiner(command, line)}${line}`
+    }, "")
+
+/** Whether a runner's line is one init writes around the suites, not a command. */
+const aroundSuites = (line: string): boolean =>
+  line === "set -e" ||
+  line === `cd "$(dirname "$0")/.."` ||
+  line === "(" ||
+  line === ")" ||
+  line === "unlock" ||
+  (line.startsWith("lock ") && !/[;&|]/.test(line)) ||
+  isMarkerLine(line)
 
 /**
  * The commands a runner's script runs, a line each, for a question or the verifier to show: its
  * lines without the comments and what init writes around the suites (set -e, the cd, the lock, the
- * subshells' parentheses, the SUITE: lines), a shell block or a command over several lines on one.
+ * subshells' parentheses, the SUITE: lines). A shell block (if/fi, case/esac, a loop, a group in
+ * braces) or a command going on over lines is one, its lines joined on one without the comments
+ * they end with; never past a line init writes, so that a suite's line, whatever it says, is a
+ * command of its own.
  */
-export const runnerCommands = (script: string): ReadonlyArray<string> =>
-  commandsOf(
-    script
-      .replace(progressCopy, "")
-      .replace(lockFunctions, "")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(
-        (line) =>
-          !(
-            line === "" ||
-            line.startsWith("#") ||
-            line === "set -e" ||
-            line === `cd "$(dirname "$0")/.."` ||
-            line === "(" ||
-            line === ")" ||
-            line === "unlock" ||
-            (line.startsWith("lock ") && !/[;&|]/.test(line)) ||
-            isMarkerLine(line)
-          ),
-      ),
-  )
+export const runnerCommands = (script: string): ReadonlyArray<string> => {
+  const commands: Array<string> = []
+  let held: Array<string> = []
+  let depth = 0
+  const flush = () => {
+    if (held.length > 0) commands.push(held.length === 1 ? (held[0] ?? "") : joined(held))
+    held = []
+    depth = 0
+  }
+  const lines = script.replace(progressCopy, "").replace(lockFunctions, "").split("\n")
+  for (const line of lines.map((each) => each.trim())) {
+    if (line === "" || line.startsWith("#")) continue
+    if (aroundSuites(line)) {
+      flush()
+      continue
+    }
+    const { bare } = shellCode(line)
+    held.push(line)
+    depth = Math.max(0, depth + blockDepth(bare))
+    if (depth === 0 && !continues(bare)) flush()
+  }
+  flush()
+  return commands
+}
 
 /**
  * Whether a runner's script, init's or the project's own, runs no command but `exit 0`: a

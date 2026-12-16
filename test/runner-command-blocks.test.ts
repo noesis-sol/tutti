@@ -2,7 +2,7 @@
 // goes on over lines, is one command, on one line that runs as the lines did; plain lines stay a
 // command each, a comment they end with kept.
 import { describe, expect, test } from "bun:test"
-import { runnerCommands, runsNothing } from "../src/project/runners.ts"
+import { fastScript, runnerCommands, runsNothing } from "../src/project/runners.ts"
 
 const runner = (body: string): string => `#!/bin/sh\nset -e\ncd "$(dirname "$0")/.."\n${body}`
 
@@ -89,6 +89,16 @@ npm run lint
       "npm test # the unit tests",
       "npm run lint",
     ])
+  })
+
+  test("a suite init wrote is a command of its own, whatever it says", () => {
+    const suites = ["\\", "if [ -f x ]; then", "{", "npm test"].map((command) => ({
+      name: "",
+      command,
+      foundIn: "x",
+      serial: false,
+    }))
+    expect(runnerCommands(fastScript(suites))).toEqual(["\\", "if [ -f x ]; then", "{", "npm test"])
   })
 
   test("a runner whose only command is a block runs something", () => {
