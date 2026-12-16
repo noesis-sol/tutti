@@ -19,6 +19,13 @@ export const sleptFor = (ms: number): string =>
     ? formatDuration(Duration.seconds(Math.max(1, Math.round(ms / 1000))))
     : formatDuration(Duration.minutes(Math.round(ms / 60_000)))
 
+/** When `sleep` was, as the SLEPT line says it: `14:03-14:37`. */
+const sleepTime = (sleep: Sleep): string =>
+  `${clock(sleep.from)}-${clockFrom(sleep.to, sleep.from)}`
+
+/** When each of `sleeps` was, as their SLEPT lines say it: `13:10-13:40, 14:02-14:39`. */
+export const sleepTimes = (sleeps: ReadonlyArray<Sleep>): string => sleeps.map(sleepTime).join(", ")
+
 /**
  * `SLEPT: the machine slept 33m (14:03-14:37); checks and limits don't count it`, its `cause`
  * after the times where it is known: `(09:41-09:45, lid closed)`.
@@ -26,7 +33,7 @@ export const sleptFor = (ms: number): string =>
 export const sleptLine = (sleep: Sleep, cause: SleepCause | null = null): Line =>
   tagged(
     Tag.slept,
-  )`the machine slept ${sleptFor(sleep.to - sleep.from)} (${clock(sleep.from)}-${clockFrom(sleep.to, sleep.from)}${cause === null ? "" : `, ${cause}`}); checks and limits don't count it`
+  )`the machine slept ${sleptFor(sleep.to - sleep.from)} (${sleepTime(sleep)}${cause === null ? "" : `, ${cause}`}); checks and limits don't count it`
 
 /** Said under the first SLEPT line of a run that doesn't keep the machine awake. */
 export const keepAwakeHint: Line = detail`keep_awake is false for this run, as the START block said: set it true to keep the machine awake`

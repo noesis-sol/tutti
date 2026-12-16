@@ -34,6 +34,8 @@ export interface Sleep {
 export interface WakeValue {
   /** How long, in ms, the machine slept from the instant `from` to now, a sleep just ended counted. */
   readonly sleptSince: (from: number) => Effect.Effect<number>
+  /** The sleeps from the instant `from` to now, a sleep just ended among them. */
+  readonly sleepsSince: (from: number) => Effect.Effect<ReadonlyArray<Sleep>>
   /** Each sleep as it is noticed, those noticed before the stream was read first. */
   readonly sleeps: Stream.Stream<Sleep>
 }
@@ -59,6 +61,10 @@ export const wakeOf = (
       const sleeps = yield* SubscriptionRef.get(found)
       return sleptBetween(sleeps, from, yield* Clock.currentTimeMillis)
     }),
+  sleepsSince: (from) =>
+    Effect.andThen(look, () =>
+      Effect.map(SubscriptionRef.get(found), (sleeps) => sleeps.filter((sleep) => sleep.to > from)),
+    ),
   sleeps: SubscriptionRef.changes(found).pipe(
     Stream.mapAccum(
       () => 0,
@@ -67,7 +73,11 @@ export const wakeOf = (
   ),
 })
 
-const noSleeps: WakeValue = { sleptSince: () => Effect.succeed(0), sleeps: Stream.empty }
+const noSleeps: WakeValue = {
+  sleptSince: () => Effect.succeed(0),
+  sleepsSince: () => Effect.succeed([]),
+  sleeps: Stream.empty,
+}
 
 /** The machine's sleeps as the run notices them; none unless a layer gives the live Wake. */
 export const Wake = Context.Reference<WakeValue>("tutti/services/Wake", {

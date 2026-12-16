@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The full check runs once more when it failed while the machine slept (§ 5 item 12; `src/run/fullcheck.ts`, `src/services/Wake.ts`'s `sleepsSince`; tutti-ubbq): tutti's limits don't count a sleep, but a test runner's per-test timers do, and a full check across seven closed-lid sleeps failed tests that pass alone and filed a bug for nothing. A check that failed with a `SLEPT` line between its start and end now says so on a `FULL_CHECK` line naming the sleeps and runs once more; a second failure files its ticket as before, and one across a sleep again names the sleeps in its line and the ticket, as it may not be a real failure. A timed-out check, or one with no sleep during it, files as before. `test/fullcheck-sleep-rerun.test.ts` covers it.
+
 ## [0.9.5] - 2026-12-14
 
 - The full check's bar is in colour (§ 7.2, § 7.11; `src/ui/Card.tsx`'s `boxCheckSegments`; the maintainer, 2026-12-14): under `Completing the run`, and under `Starting the run` for a spec run's checks gate, the bar's filled cells and the count beside it are drawn in the scheme's `done`, green in the `tutti` scheme, where they were in the text's colour; the suite's name stays in the text's colour and the empty cells faint. Without colour (`NO_COLOR`) the line is as it was. A ticket's card keeps its 8-cell bar in the text's colour.

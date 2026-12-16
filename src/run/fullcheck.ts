@@ -12,9 +12,14 @@
 // its last 40 lines go to the log, the reviewer and the run report, after the reviewer's text; it
 // files a P2 bug labelled check-full for the suite it failed in (the last SUITE: line), titled
 // `Full check fails: <suite>`, unless one is open for that suite already, which is noted instead:
-// each failing suite has one ticket. A quit while it runs stops it (its process group is killed) and
-// says it was skipped. Each way it can go is a full_check record (§ 10). As the setup, then the
-// check, starts, it says so to the dashboard (FullCheckOptions' show), whose Current box names it.
+// each failing suite has one ticket. A check that failed while the machine slept (a SLEPT line,
+// from its start to its end) runs once more before it files anything, saying why: tutti's own
+// limits don't count a sleep, but a test runner's per-test timers do, and fail tests that are fine
+// (tutti-ubbq). A second failure files the ticket as any; one across a sleep again names the
+// sleeps in it, as it may not be a real failure. A quit while it runs stops it (its process group
+// is killed) and says it was skipped. Each way it can go is a full_check record (§ 10). As the
+// setup, then the check, starts, it says so to the dashboard (FullCheckOptions' show), whose
+// Current box names it.
 import { readSync, writeSync } from "node:fs"
 import { join } from "node:path"
 import { Clock, Duration, Effect, Result } from "effect"
@@ -35,6 +40,7 @@ import {
 import { EventStream } from "../services/EventStream.ts"
 import type { fullCheckOutcomes } from "../services/events.ts"
 import { Git, type GitError, gitWhy, type Sha, shortHash } from "../services/Git.ts"
+import { type Sleep, Wake } from "../services/Wake.ts"
 import { runFolder, Worktrees } from "../services/Worktrees.ts"
 import { ellipsis } from "../text/marks.ts"
 import { escapeMarkdown, sanitizeLine } from "../text/sanitize.ts"
@@ -42,6 +48,7 @@ import { flakyWarnings, howFailed, outputTo, recorded, saidOf } from "./check.ts
 import { fullCheckKey, watchCheck } from "./checking.ts"
 import type { TicketPhase } from "./phase.ts"
 import { say, warn } from "./say.ts"
+import { sleepTimes } from "./slept.ts"
 
 /** Marks the ticket filed for a suite the full check failed in (§ 11). */
 export const fullCheckLabel = "check-full"
@@ -290,6 +297,7 @@ export const fullCheck = (options: FullCheckOptions): Effect.Effect<FullChecked,
     const git = yield* Git
     const worktrees = yield* Worktrees
     const logs = yield* Log
+    const wake = yield* Wake
     const { base } = options
     const { full } = yield* checksNow
     const setup = {
@@ -350,21 +358,39 @@ export const fullCheck = (options: FullCheckOptions): Effect.Effect<FullChecked,
         }
         yield* show("check", command)
       }
-      const ran = yield* Effect.scoped(
-        Effect.gen(function* () {
-          const to = yield* outputTo({ worktree: path }, fullCheckLogName, "the full check's")
-          // Current's box draws its bar from what it says of itself as it goes (§ 7.2).
-          const watched = yield* watchCheck(fullCheckKey, "full check", "full")
-          return yield* recorded("full", undefined, checks.full({ cwd: path, ...to, ...watched }))
-        }),
-      )
+      // One run of the check, and the machine's sleeps from its start to its end.
+      const runCheck = Effect.gen(function* () {
+        const from = yield* Clock.currentTimeMillis
+        const ran = yield* Effect.scoped(
+          Effect.gen(function* () {
+            const to = yield* outputTo({ worktree: path }, fullCheckLogName, "the full check's")
+            // Current's box draws its bar from what it says of itself as it goes (§ 7.2).
+            const watched = yield* watchCheck(fullCheckKey, "full check", "full")
+            return yield* recorded("full", undefined, checks.full({ cwd: path, ...to, ...watched }))
+          }),
+        )
+        return { ran, sleeps: yield* wake.sleepsSince(from) }
+      })
+      let { ran, sleeps } = yield* runCheck
+      const rerun = Result.isFailure(ran) && ran.failure._tag === "CheckFailed" && sleeps.length > 0
+      if (rerun) {
+        yield* logs.write(
+          ticketLine(
+            Tag.fullCheck,
+          )`'${command}' failed on ${base} at ${shortHash(at)} while the machine slept (${sleepTimes(sleeps)}): its tests' own time limits may count a sleep, so it runs once more`,
+        )
+        yield* show("check", command)
+        ;({ ran, sleeps } = yield* runCheck)
+      }
       const ms = yield* elapsed
       if (Result.isFailure(ran)) {
-        return yield* failed(options, at, ms, ran.failure, path, fullCheckLogName)
+        const slept = rerun && sleeps.length > 0 ? sleeps : []
+        return yield* failed(options, at, ms, ran.failure, path, fullCheckLogName, slept)
       }
+      const again = rerun ? ", run once more: it failed while the machine slept" : ""
       const text = ticketLine(
         `${Tag.fullCheck} passed`,
-      )`'${command}' on ${base} at ${shortHash(at)} (${took(ms)})`
+      )`'${command}' on ${base} at ${shortHash(at)} (${took(ms)})${again}`
       yield* say({ kind: "full_check", detail: "passed", text })
       if (ran.success._tag === "CheckPassed") yield* flaky(command, ran.success)
       return { outcome: "passed", at, took: ms, end: [], text } satisfies FullChecked
@@ -446,7 +472,8 @@ const endLines = (end: ReadonlyArray<string>): ReadonlyArray<Line> =>
 
 /**
  * Says the full check failed with `error`, its whole output `name` in the worktree's .tutti/run/,
- * and files its ticket; one that could not be run, or a failed setup, files none.
+ * and files its ticket, naming the machine's sleeps during it when it ran once more for a sleep and
+ * failed across one again (`slept`); one that could not be run, or a failed setup, files none.
  */
 const failed = (
   options: FullCheckOptions,
@@ -455,6 +482,7 @@ const failed = (
   error: CheckError,
   worktree: string,
   name: string,
+  slept: ReadonlyArray<Sleep> = [],
 ): Effect.Effect<FullChecked, never, Env> =>
   Effect.gen(function* () {
     const logs = yield* Log
@@ -508,10 +536,11 @@ const failed = (
       } satisfies FullChecked
     }
     const suite = error.suite ?? command
-    const filing = yield* file({ ...options, at, suite, how, output, said: saidOf(error) })
+    const filing = yield* file({ ...options, at, suite, how, output, said: saidOf(error), slept })
+    const asleep = slept.length === 0 ? "" : `, ${sleptAgain(slept)}`
     const text = ticketLine(
       Tag.fullCheckFailed,
-    )`'${command}' ${how} on ${base} at ${shortHash(at)}, in the suite ${suite}; the whole output is in ${output}; ${filing.filed}`
+    )`'${command}' ${how} on ${base} at ${shortHash(at)}, in the suite ${suite}${asleep}; the whole output is in ${output}; ${filing.filed}`
     yield* logs.writeWith(
       [text, ...endLines(end)],
       events.emit({
@@ -527,9 +556,17 @@ const failed = (
   })
 
 /**
+ * What a full check run once more for a sleep says of its second failure across a sleep, `slept`:
+ * `while the machine slept again (14:02-14:39), so it may not be a real failure`.
+ */
+const sleptAgain = (slept: ReadonlyArray<Sleep>): string =>
+  `while the machine slept again (${sleepTimes(slept)}), so it may not be a real failure`
+
+/**
  * Files a P2 bug labelled check-full for `suite`, which the full check failed in, with the lines of
  * its output that say what failed, unless one is open for that suite already, whose notes then say
- * it failed again. The ticket, if any, and what became of it, for a line.
+ * it failed again; either names the machine's sleeps during it, `slept`, where there were any.
+ * The ticket, if any, and what became of it, for a line.
  */
 const file = (f: {
   readonly base: string
@@ -539,6 +576,7 @@ const file = (f: {
   readonly how: string
   readonly output: string
   readonly said: ReadonlyArray<string>
+  readonly slept: ReadonlyArray<Sleep>
 }): Effect.Effect<{ readonly ticket?: TicketId; readonly filed: string }, never, Env> =>
   Effect.gen(function* () {
     const beads = yield* Beads
@@ -546,6 +584,11 @@ const file = (f: {
     const command = (yield* checksNow).full.command ?? ""
     const run = dateClock(f.started)
     const where = `on ${f.base} at ${shortHash(f.at)}, ${suiteSaid(f.suite)} of ${run}`
+    // A test runner's own time limits count a sleep, as tutti's don't.
+    const asleep =
+      f.slept.length === 0
+        ? ""
+        : ` It failed while the machine slept, ran once more, and failed ${sleptAgain(f.slept)}: a test's own time limit counts a sleep.`
     // A second ticket is easier to close than a failure nobody hears of.
     const open = yield* Effect.result(beads.list({ labels: [fullCheckLabel] }))
     if (Result.isFailure(open)) {
@@ -559,7 +602,7 @@ const file = (f: {
     if (filed !== undefined) {
       const noted = yield* Effect.result(
         beads.update(filed.id, {
-          appendNotes: `tutti: the full check '${command}' ${f.how} again ${where}; the whole output is in ${f.output}.`,
+          appendNotes: `tutti: the full check '${command}' ${f.how} again ${where}; the whole output is in ${f.output}.${asleep}`,
         }),
       )
       if (Result.isFailure(noted)) {
@@ -569,7 +612,7 @@ const file = (f: {
     }
     const description =
       `tutti's full check, '${command}' (checks.full.command in .tutti/settings.json), ${f.how} ` +
-      `${where}. Its whole output is in ${f.output}, until the next full check fails; the lines ` +
+      `${where}.${asleep} Its whole output is in ${f.output}, until the next full check fails; the lines ` +
       `that say what failed:\n\n    ${f.said.join("\n    ")}\n\n` +
       `Get the suite passing on ${f.base}, then run '${command}' again.`
     const created = yield* Effect.result(
