@@ -152,4 +152,13 @@ esac
     ])
     runsAsItsLines(body, ["a", "z"])
   })
+
+  test("a command ending in $(...) after a for loop's in is followed by ;", () => {
+    const script = runner(`for part in a b; do
+  echo $(date)
+  echo bar
+done
+`)
+    expect(runnerCommands(script)).toEqual(["for part in a b; do echo $(date); echo bar; done"])
+  })
 })
