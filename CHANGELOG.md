@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## [0.9.6] - 2026-12-31
+
 - Workers can run in Claude Code's sandbox (§ 4.1; `src/agent/sandbox.ts`; tutti-eumj): with the new `workers.sandbox`, off by default, the operating system holds workers' commands to the worktree, git, Beads and the temporary folder, hides the SSH, cloud and GnuPG keys, and asks the permission mode for hosts not in `allowed_domains`. A permission rule only reads a command's text, which `python3 -c` gets past.
 - A label can limit the files its tickets' workers edit (§ 4.1; `src/agent/editLimit.ts`; tutti-6gj5): `"workers": { "label_paths": { "docs": ["docs/"] } }` has tutti deny a docs ticket's worker, and its subagents, an Edit or Write anywhere else. What a Bash command writes isn't seen.
 - tutti's own repository has permission rules (`.claude/settings.json`; tutti-94bi): force pushes, `sudo`, `pkill`, `killall`, publishing to npm and reading credential files are denied; a push, `gh release`, `bd delete`, `bd dolt push` and an edit of the Claude settings ask.
