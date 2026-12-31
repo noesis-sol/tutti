@@ -74,10 +74,10 @@ import type {
 import { Git } from "../services/Git.ts"
 import { ranked, type Score, type Scoring, scorecardsEvidence } from "../services/scorecard.ts"
 import { ensurePlaybookExcluded } from "../services/Worktrees.ts"
+import { globHolds, globsMeet, isGlob } from "../text/glob.ts"
 import { allItems, type Ended } from "./auditor.ts"
 import { RunFibers } from "./fibers.ts"
 import type { Footprint } from "./footprint.ts"
-import { globHolds, globsMeet, isGlob } from "./glob.ts"
 import {
   addLesson,
   type Candidate,

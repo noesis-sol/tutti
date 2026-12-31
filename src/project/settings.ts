@@ -217,6 +217,21 @@ export const LinearSettings = Schema.Struct({
 
 export type LinearSettings = typeof LinearSettings.Type
 
+/**
+ * Claude Code's sandbox for the workers' commands (src/agent/sandbox.ts): a project's settings that
+ * hold this block turn it on, `{}` with nothing more than a worker needs.
+ */
+export const SandboxBlock = Schema.Struct({
+  /** Paths commands may write beside the worktree: absolute, from ~/, or from the main checkout. */
+  allow_write: Schema.Array(Text).pipe(withDefault([])),
+  /** Hosts commands may reach without the permission mode deciding: "registry.npmjs.org". */
+  allowed_domains: Schema.Array(Text).pipe(withDefault([])),
+  /** Commands that run outside the sandbox, as Bash permission rules name them: "docker *". */
+  excluded_commands: Schema.Array(Text).pipe(withDefault([])),
+})
+
+export type SandboxBlock = typeof SandboxBlock.Type
+
 export const Settings = Schema.Struct({
   $schema: Schema.optionalKey(Schema.String),
   version: Schema.Literal(1).pipe(withDefault(1)),
@@ -274,6 +289,14 @@ export const Settings = Schema.Struct({
     ticket_limit: Schema.NullOr(PositiveDuration).pipe(withDefault(null)),
     /** Whether workers get AskUserQuestion (§ 15, Q3). */
     ask_user_question: Schema.Boolean.pipe(withDefault(true)),
+    /** Runs the workers' commands in Claude Code's sandbox; null: they run without one. */
+    sandbox: Schema.NullOr(SandboxBlock).pipe(withDefault(null)),
+    /**
+     * The files a ticket's worker may edit, by the ticket's label, as globs (a name without a slash
+     * matches in any folder, one ending in a slash is a folder): src/agent/editLimit.ts. A label
+     * not here limits nothing.
+     */
+    label_paths: Schema.Record(Text, Schema.Array(Text)).pipe(withDefault({})),
   }).pipe(withDefault({})),
   /**
    * The versions of tutti's templates the project's worker prompt, verifier, test writer and

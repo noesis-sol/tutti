@@ -61,6 +61,7 @@ import {
   type Worktrees,
   writeRunFile,
 } from "../services/Worktrees.ts"
+import { settingsGlobMatch } from "../text/glob.ts"
 import { gitReads } from "./branch.ts"
 import {
   type CheckFailure,
@@ -71,7 +72,6 @@ import {
   recordedKeeping,
 } from "./check.ts"
 import { noteWritten } from "./checkWrote.ts"
-import { settingsGlobMatch } from "./glob.ts"
 import { Ledger, type State as LedgerState } from "./ledger.ts"
 import type { FinishedTicket, MergeOptions, MergeTarget } from "./mergeShared.ts"
 import { Detail, Move } from "./phase.ts"

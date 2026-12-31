@@ -8,7 +8,7 @@ import { join } from "node:path"
 import { Effect, FileSystem } from "effect"
 import { settingsFile } from "../project/settings.ts"
 import { Git } from "../services/Git.ts"
-import { nfc, settingsGlobMatch } from "./glob.ts"
+import { nfc, settingsGlobMatch } from "../text/glob.ts"
 
 /** The repository's vendored paths: the files git tracks that are, and the settings' globs. */
 export interface Vendored {

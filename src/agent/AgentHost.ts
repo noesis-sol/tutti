@@ -111,6 +111,8 @@ export interface Session {
   readonly kind?: SessionKind
   /** A worker's lessons from the playbook, as a section for its standing rules; none when empty. */
   readonly lessons?: string
+  /** A worker's ticket's labels, which may limit the files it edits (editLimit.ts). */
+  readonly labels?: ReadonlyArray<string>
 }
 
 /**

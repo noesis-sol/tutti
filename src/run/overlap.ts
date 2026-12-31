@@ -5,9 +5,9 @@
 // side, warned LIKELY_CONFLICT, its conflicts left to the rebase and the hand-back.
 import { join } from "node:path"
 import { Effect, FileSystem, Option } from "effect"
+import { globHolds, globsMeet } from "../text/glob.ts"
 import { codeExtensions, codeIn } from "./codeText.ts"
 import type { Footprint } from "./footprint.ts"
-import { globHolds, globsMeet } from "./glob.ts"
 import { extensionOf, isDocument, repoPath } from "./repoFiles.ts"
 
 // A word of source code, for the functions a file mentions.

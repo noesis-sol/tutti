@@ -36,6 +36,8 @@ const example = {
     model: null,
     ticket_limit: "2h",
     ask_user_question: true,
+    sandbox: null,
+    label_paths: {},
   },
   templates: { worker_prompt: 5, verifier: 2, check_suite_skill: 1 },
   organs: {
@@ -124,6 +126,8 @@ describe("settings", () => {
         model: null,
         ticket_limit: Duration.hours(2),
         ask_user_question: true,
+        sandbox: null,
+        label_paths: {},
       },
       templates: { worker_prompt: 5, verifier: 2, test_writer: 0, check_suite_skill: 1 },
       organs: {
@@ -180,6 +184,8 @@ describe("settings", () => {
       model: null,
       ticket_limit: null,
       ask_user_question: true,
+      sandbox: null,
+      label_paths: {},
     },
     templates: { worker_prompt: 0, verifier: 0, test_writer: 0, check_suite_skill: 0 },
     organs: {

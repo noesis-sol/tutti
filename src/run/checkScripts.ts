@@ -4,7 +4,7 @@
 // Their lines join the check commands, one level deep: what they run is read no further. The
 // worker's own check's script is left out: what it runs (scripts/check-own.ts) tickets change.
 import { Effect, FileSystem } from "effect"
-import { nfc } from "./glob.ts"
+import { nfc } from "../text/glob.ts"
 import { readSource, realRoot } from "./overlap.ts"
 import { clean, repoPath } from "./repoFiles.ts"
 import { eachPathToken } from "./text.ts"

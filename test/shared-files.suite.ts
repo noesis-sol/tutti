@@ -23,7 +23,6 @@ import { planLinks } from "../src/plan/plan.ts"
 import { readSettings } from "../src/project/settings.ts"
 import { layer as runFibersLayer } from "../src/run/fibers.ts"
 import { type FootprintTicket, ticketFootprint } from "../src/run/footprint.ts"
-import { settingsGlobMatch } from "../src/run/glob.ts"
 import { startsBeside } from "../src/run/holds.ts"
 import { repoFiles } from "../src/run/repoFiles.ts"
 import { type Footprints, make } from "../src/run/schedule.ts"
@@ -36,6 +35,7 @@ import { layer as beadsLayer, type Seed } from "../src/testing/Beads.ts"
 import { layer as ledgerLayer } from "../src/testing/Ledger.ts"
 import { layer as logLayer, texts } from "../src/testing/Log.ts"
 import { layer as cannedLayer } from "../src/testing/Organs.ts"
+import { settingsGlobMatch } from "../src/text/glob.ts"
 
 const tracked = [
   "test/FEATURES.md",

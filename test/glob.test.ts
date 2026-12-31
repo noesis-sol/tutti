@@ -3,7 +3,7 @@
 // globs match on paths drawn at random.
 import { describe, expect, test } from "bun:test"
 import fc from "fast-check"
-import { collapseAny, globHolds, globMatch, globsMeet, isGlob } from "../src/run/glob.ts"
+import { collapseAny, globHolds, globMatch, globsMeet, isGlob } from "../src/text/glob.ts"
 
 /** A name with each character escaped, which matches that name alone. */
 const escaped = (name: string): string => [...name].map((c) => `\\${c}`).join("")

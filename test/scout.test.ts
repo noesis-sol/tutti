@@ -15,14 +15,13 @@ import { BunServices } from "@effect/platform-bun"
 import { Duration, Effect, Layer } from "effect"
 import fc from "fast-check"
 import { ClaudeCode } from "../src/agent/ClaudeCode.ts"
+import { inside, realPath } from "../src/core/realPath.ts"
 import { layer as liveModel, organOptions } from "../src/organs/AgentSdkLanguageModel.ts"
 import { type OrganError, Organs } from "../src/organs/Organs.ts"
 import {
   confinement,
   globBase,
   hasPlaceholder,
-  inside,
-  realPath,
   type Scouting,
   scout,
   scoutChecks,

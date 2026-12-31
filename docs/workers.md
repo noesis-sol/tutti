@@ -194,6 +194,61 @@ auto mode it is denied outright, and no answer can allow it. In the other modes 
 request held by the safety check (below), which opens on **Deny** and has no one-key allow. The run
 report names the tickets it happened to, since no rule can allow it.
 
+### The sandbox
+
+A permission rule matches a command's text, so `Bash(curl *)` doesn't stop a script that runs curl, nor
+a rule on `rm` a `python3 -c`. `workers.sandbox` in the settings has the operating system hold the
+workers' commands instead, through Claude Code's sandbox (Seatbelt on macOS, bubblewrap on Linux). It is
+off unless the block is there; `{}` turns it on:
+
+```json
+"workers": {
+  "sandbox": {
+    "allow_write": [".cache", "~/.bun"],
+    "allowed_domains": ["registry.npmjs.org"],
+    "excluded_commands": ["docker *"]
+  }
+}
+```
+
+- **Writes** go to the worktree, the repository's `.git` (but its hooks and config), `.beads` (but its
+  hooks), the temporary folder and `allow_write`: a path from `/` or `~/`, or else from the main
+  checkout.
+- **Reads** go anywhere but `~/.ssh`, `~/.aws`, `~/.config/gcloud`, `~/.azure` and `~/.gnupg`, and what
+  your `Read` deny rules name. Tokens for npm, `gh` and Docker stay readable unless a rule names them.
+- **The network**: hosts in `allowed_domains` are open; the permission mode decides the others. Local
+  ports work; Unix sockets, Docker's among them, don't.
+- **`excluded_commands`**, written as in a Bash rule, run outside it, with all of your access. Nothing
+  else does: a command that fails in the sandbox isn't run again outside it.
+- The permission mode decides each command as it does without the sandbox.
+
+It holds what Bash and Monitor run, not Claude's own Read and Edit, hooks or MCP servers, and Claude Code
+doesn't call it a security boundary: for that, run tutti in a container or a virtual machine. Try your
+checks in it first. On macOS `ps` doesn't run in it, a commit signed with an SSH or GnuPG key can't read
+the key, and a package manager may need its cache in `allow_write`. Where the sandbox can't start, as on
+Linux without bubblewrap, no worker does.
+
+### Limits by label
+
+`workers.label_paths` says which files a ticket with a label may change. With this, a worker on a ticket
+labelled `docs` edits only `docs/` and Markdown files:
+
+```json
+"workers": {
+  "label_paths": { "docs": ["docs/", "*.md"] }
+}
+```
+
+- The globs are read as the settings' others are: one with a slash from the repository's top, one without
+  matching a name in any folder; one ending in a slash is a folder and all in it. `[]` allows no file.
+- A ticket with several of the labels may change what any of them allows; one with none has no limit.
+- tutti denies an Edit, Write or NotebookEdit of another file, a subagent's too, and tells the worker why.
+  A symlink is judged by the file it leads to. Files outside the repository, such as a scratch folder, are
+  left to the permission mode.
+- A worker keeps the labels its ticket had when it was started, for its resumed sessions too.
+
+It holds Claude's file tools, not what a Bash command writes in the worktree.
+
 ## Attention requests
 
 A worker waits on you when Claude Code asks permission for a tool call, when the worker asks you a

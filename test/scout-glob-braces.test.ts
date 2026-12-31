@@ -4,7 +4,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { HookInput, HookJSONOutput } from "@anthropic-ai/claude-agent-sdk"
 import fc from "fast-check"
-import { braceAlternatives, confinement, globBase, inside, realPath } from "../src/organs/scout.ts"
+import { inside, realPath } from "../src/core/realPath.ts"
+import { braceAlternatives, confinement, globBase } from "../src/organs/scout.ts"
 
 /** A repository holding `src`, and a folder beside it, both real paths. */
 const fixture = () => {

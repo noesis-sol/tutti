@@ -51,14 +51,17 @@ const keysOf = (value: unknown, prefix = ""): ReadonlyArray<string> =>
 
 interface JsonSchema {
   readonly properties?: Record<string, JsonSchema>
+  readonly anyOf?: ReadonlyArray<JsonSchema>
 }
 
-/** Every key the JSON Schema `schema` names, nested ones as `outer.inner`. */
-const schemaKeys = (schema: JsonSchema, prefix = ""): ReadonlyArray<string> =>
-  Object.entries(schema.properties ?? {}).flatMap(([key, inner]) => [
+/** Every key the JSON Schema `schema` names, nested ones as `outer.inner`, a nullable block's too. */
+const schemaKeys = (schema: JsonSchema, prefix = ""): ReadonlyArray<string> => [
+  ...Object.entries(schema.properties ?? {}).flatMap(([key, inner]) => [
     `${prefix}${key}`,
     ...schemaKeys(inner, `${prefix}${key}.`),
-  ])
+  ]),
+  ...(schema.anyOf ?? []).flatMap((one) => schemaKeys(one, prefix)),
+]
 
 /** A heading's anchor, as GitHub makes it. */
 const anchorOf = (heading: string): string =>

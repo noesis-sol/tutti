@@ -2,7 +2,7 @@
 // tell a path a ticket names from other words, to find the files a bare name, a partial path, a
 // folder or a glob means, and the files the check commands name and git merges by union.
 import { posix } from "node:path"
-import { collapseAny, globMatch, isGlob, nfc, settingsGlobMatch } from "./glob.ts"
+import { collapseAny, globMatch, isGlob, nfc, settingsGlobMatch } from "../text/glob.ts"
 import { eachPathToken, setOf, sourceExtensions } from "./text.ts"
 import { noneVendored, type Vendored, vendoredTest } from "./vendored.ts"
 

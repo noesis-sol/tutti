@@ -15,7 +15,6 @@ import {
   ticketFootprint,
   withChanges,
 } from "../src/run/footprint.ts"
-import { globHolds, globsMeet } from "../src/run/glob.ts"
 import { shared } from "../src/run/overlap.ts"
 import { type RepoFiles, repoFiles } from "../src/run/repoFiles.ts"
 import { type Footprints, make } from "../src/run/schedule.ts"
@@ -24,6 +23,7 @@ import type { Issue, TicketId } from "../src/services/Beads.ts"
 import { layer as beadsLayer, type Seed } from "../src/testing/Beads.ts"
 import { layer as ledgerLayer } from "../src/testing/Ledger.ts"
 import { texts } from "../src/testing/Log.ts"
+import { globHolds, globsMeet } from "../src/text/glob.ts"
 
 const nested = [
   "README.md",

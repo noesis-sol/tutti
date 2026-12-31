@@ -48,8 +48,10 @@ import type { InterviewSetup } from "./AgentHost.ts"
 import { Attention } from "./Attention.ts"
 import type { SessionSpec } from "./ClaudeCode.ts"
 import type { SessionFibers } from "./callbacks.ts"
+import { editLimitOf, limitEdits } from "./editLimit.ts"
 import { activityHooks, type Hooks, type Recorder } from "./hooks.ts"
 import { type ChosenServers, chromeArgs, hasOwn, mcpServers } from "./mcp.ts"
+import { workersSandbox } from "./sandbox.ts"
 import { Transcripts } from "./Transcripts.ts"
 import { serverName } from "./ticketTools.ts"
 import { deniedTools } from "./unusedTools.ts"
@@ -101,6 +103,8 @@ export interface WorkerOptionsInput {
   readonly requires?: ReadonlyArray<string>
   /** The run's checks now (checkNote); the settings' when left out. */
   readonly checks?: WorkerChecks
+  /** Its ticket's labels, which may limit the files it edits (editLimit.ts); none when left out. */
+  readonly labels?: ReadonlyArray<string>
   /** The playbook's lessons for its ticket, a marked section after its standing rules; or none. */
   readonly lessons?: string
   readonly callbacks: WorkerCallbacks
@@ -159,10 +163,12 @@ interface SharedInput {
  * The options a worker's session and the login probe's share (§ 4.13: the probe runs with the
  * workers' options), so the two can't drift: the settings Claude Code reads, the permission mode,
  * model and effort, strict MCP config and Chrome (chromeArgs), the tools denied (the unused ones,
- * deniedTools, and AskUserQuestion when workers.ask_user_question is off).
+ * deniedTools, and AskUserQuestion when workers.ask_user_question is off), the sandbox where
+ * workers.sandbox turns it on (workersSandbox).
  */
 const sharedOptions = (input: SharedInput) => {
   const workers = input.config.settings.workers
+  const sandbox = workersSandbox(input.config)
   return {
     projectConfigRoot: input.config.repo,
     settingSources: ["user", "project", "local"],
@@ -175,6 +181,7 @@ const sharedOptions = (input: SharedInput) => {
       ...deniedTools(input.skills),
       ...(workers.ask_user_question ? [] : [askUserQuestionTool]),
     ],
+    ...(sandbox === undefined ? {} : { sandbox }),
   } satisfies SessionSpec
 }
 
@@ -220,11 +227,19 @@ export const changingNotes = (
 
 /**
  * A worker session's SDK options (§ 4.1). A worker whose servers have tutti's own (withOwn) is told
- * of its requires tools, and is allowed requires_readme without asking (allowRequiresReadme).
+ * of its requires tools, and is allowed requires_readme without asking (allowRequiresReadme). One
+ * whose ticket's labels limit its edits has the hook that holds it to them (limitEdits).
  */
 export const workerOptions = (input: WorkerOptionsInput): SessionSpec => {
   const { callbacks } = input
   const own = hasOwn(input.servers, requiresServerName)
+  const limit = editLimitOf(input.labels ?? [], input.config.settings.workers.label_paths)
+  const preToolUse = [
+    ...(own ? [allowRequiresReadme] : []),
+    ...(limit === undefined
+      ? []
+      : [limitEdits(limit, { worktree: input.worktree, repo: input.config.repo })]),
+  ]
   return {
     ...sharedOptions({
       config: input.config,
@@ -252,12 +267,13 @@ export const workerOptions = (input: WorkerOptionsInput): SessionSpec => {
     mcpServers: mcpServers(input.servers),
     canUseTool: callbacks.canUseTool,
     onElicitation: callbacks.onElicitation,
-    hooks: own
-      ? {
-          ...callbacks.hooks,
-          PreToolUse: [...(callbacks.hooks.PreToolUse ?? []), allowRequiresReadme],
-        }
-      : callbacks.hooks,
+    hooks:
+      preToolUse.length === 0
+        ? callbacks.hooks
+        : {
+            ...callbacks.hooks,
+            PreToolUse: [...(callbacks.hooks.PreToolUse ?? []), ...preToolUse],
+          },
     forwardSubagentText: true,
     includePartialMessages: true,
   }
@@ -338,8 +354,13 @@ export interface InterviewOptionsInput {
  */
 export const interviewOptions = (input: InterviewOptionsInput): SessionSpec => {
   const { callbacks, setup } = input
-  // The workers' denied tools are theirs: the session's are its whole set.
-  const { disallowedTools: _, ...shared } = sharedOptions({
+  // The workers' denied tools are theirs: the session's are its whole set. So is their sandbox: the
+  // session runs no command, and one that can't start would only keep it from starting.
+  const {
+    disallowedTools: _tools,
+    sandbox: _sandbox,
+    ...shared
+  } = sharedOptions({
     config: input.config,
     chrome: input.chrome,
     skills: false,

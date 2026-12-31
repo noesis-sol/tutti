@@ -677,6 +677,7 @@ export const layer = (
               requires: requiresNow,
               checks,
               ...(session.lessons === undefined ? {} : { lessons: session.lessons }),
+              ...(session.labels === undefined ? {} : { labels: session.labels }),
               callbacks,
               session: how,
             })

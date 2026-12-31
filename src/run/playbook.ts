@@ -64,10 +64,10 @@ import {
   type recordWhys,
 } from "../services/events.ts"
 import type { Score } from "../services/scorecard.ts"
+import { globHolds, globsMeet, isGlob } from "../text/glob.ts"
 import { oneLine } from "../text/oneLine.ts"
 import { escapeMarkdown, sanitizeLine } from "../text/sanitize.ts"
 import type { Footprint } from "./footprint.ts"
-import { globHolds, globsMeet, isGlob } from "./glob.ts"
 
 /** The playbook's file, relative to the main checkout's top level. */
 export const playbookFile = ".tutti/playbook.jsonl"

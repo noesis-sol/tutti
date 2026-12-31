@@ -74,10 +74,10 @@ import {
   outdatedTemplates,
   type Templates,
 } from "../project/templateVersions.ts"
-import { settingsGlobMatch } from "../run/glob.ts"
 import { TimeLimit } from "../services/exec.ts"
 import type { LinearApi } from "../services/LinearApi.ts"
 import { RunLock } from "../services/RunLock.ts"
+import { settingsGlobMatch } from "../text/glob.ts"
 import { joinAnd } from "../text/joinAnd.ts"
 import { sanitizeLine } from "../text/sanitize.ts"
 import type { FormCancelled } from "../ui/questions.ts"

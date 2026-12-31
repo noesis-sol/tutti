@@ -16,9 +16,10 @@
 // transcript. It runs nothing and changes nothing; what becomes of its answer is init's.
 import { realpathSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, isAbsolute, join, resolve, sep } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 import type { HookCallback, HookInput, HookJSONOutput } from "@anthropic-ai/claude-agent-sdk"
 import { Effect, Predicate, Schema } from "effect"
+import { inside, realPath } from "../core/realPath.ts"
 import type { OrganReads } from "./AgentSdkLanguageModel.ts"
 import { type Organ, type OrganError, OrganFailed, Organs, organDefaults } from "./Organs.ts"
 import prompt from "./prompts/scout.md" with { type: "text" }
@@ -155,30 +156,6 @@ export const answerTool = "StructuredOutput"
 
 /** The most the scout may spend, in US dollars. */
 export const scoutBudget = 2.0
-
-/**
- * `path` as a tool names it, made absolute from `cwd` with a leading `~` as `home`, and then real:
- * its longest part that exists through realpath, the rest after it.
- */
-export const realPath = (path: string, cwd: string, home: string): string => {
-  const expanded = path === "~" ? home : path.startsWith("~/") ? join(home, path.slice(2)) : path
-  let head = resolve(cwd, expanded)
-  const rest: Array<string> = []
-  for (;;) {
-    try {
-      return join(realpathSync(head), ...rest)
-    } catch {
-      const up = dirname(head)
-      if (up === head) return join(head, ...rest)
-      rest.unshift(head.slice(up.length).replace(/^[/\\]+/, ""))
-      head = up
-    }
-  }
-}
-
-/** Whether `path`, real, lies in `root`, real. */
-export const inside = (root: string, path: string): boolean =>
-  path === root || path.startsWith(root.endsWith(sep) ? root : `${root}${sep}`)
 
 // A glob segment's special characters.
 const globChars = /[*?[\]{}!]/

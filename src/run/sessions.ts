@@ -106,6 +106,13 @@ export const resumeFailedWhy = "its session could not be resumed"
 /** The key of the run's metadata for a ticket that holds its worker's lessons (playbook.ts). */
 export const lessonsKey = "playbook_lessons"
 
+/** The key of the run's metadata for a ticket that holds the labels it had as it was started. */
+export const labelsKey = "labels"
+
+/** The labels kept under labelsKey, as state.json gives them; none where there are none. */
+const labelsOf = (kept: unknown): ReadonlyArray<string> =>
+  Array.isArray(kept) ? kept.filter((label) => typeof label === "string") : []
+
 /** A resume of a ticket's session: what it is for, what it is sent, and what its line says. */
 export interface Resuming {
   readonly ticket: TicketId
@@ -142,12 +149,14 @@ export const resume = ({
     }
     // A resumed launch's standing rules are made afresh: a recorded system prompt isn't everywhere.
     const lessons = saved?.metadata[lessonsKey]
+    const labels = labelsOf(saved?.metadata[labelsKey])
     const once = host.resume(
       ticket,
       {
         sessionId: session,
         cwd: worktree,
         ...(typeof lessons === "string" ? { lessons } : {}),
+        ...(labels.length === 0 ? {} : { labels }),
       },
       { text: message, from: "clientComposed" },
     )

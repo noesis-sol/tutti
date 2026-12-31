@@ -62,7 +62,7 @@ import type { Ledger } from "./ledger.ts"
 import { withoutTold } from "./login.ts"
 import { asideOvernight, overnightWhy } from "./overnightAside.ts"
 import { info } from "./say.ts"
-import { lessonsKey, resume } from "./sessions.ts"
+import { labelsKey, lessonsKey, resume } from "./sessions.ts"
 import { leaveSetupFailed, makeSetUps, type SetUps, setUpWorktree, setupNote } from "./setup.ts"
 import { asideResumedText } from "./told.ts"
 
@@ -74,6 +74,8 @@ export interface StartTicket extends AsideTicket {
   readonly status?: string
   /** What its worker gets of the playbook, as a section of its standing rules (playbook.ts). */
   readonly lessons?: Effect.Effect<string>
+  /** Its labels, which may limit the files its worker edits (src/agent/editLimit.ts). */
+  readonly labels?: ReadonlyArray<string>
 }
 
 /** A ticket's worker, started and sent its first message. */
@@ -407,6 +409,12 @@ const runFolderFailed = (id: TicketId, worktree: string, error: RunFilesError): 
           }),
   })
 
+/** Keeps the labels a ticket has as it is started, which hold for its session's resumes too. */
+const keepLabels = (store: Store["Service"], id: TicketId, labels: ReadonlyArray<string>) =>
+  labels.length === 0
+    ? store.unsetMetadata(id, labelsKey)
+    : store.setMetadata(id, labelsKey, labels)
+
 /**
  * Resumes the session an overnight run kept as it set the ticket aside (overnightAside.ts), in
  * `worktree`, its ticket undeferred and dispatched again: the worker, told why it was stopped and
@@ -521,6 +529,7 @@ export const start = (
 
     // Set aside by an overnight run, and undeferred since: its kept session carries on.
     const lessons = ticket.lessons === undefined ? "" : yield* ticket.lessons
+    const labels = ticket.labels ?? []
     const kept = yield* resumeAside(id, worktree, lessons)
     if (kept !== undefined) return Start.Started({ worker: kept })
 
@@ -546,13 +555,17 @@ export const start = (
     // Saved once Claude Code has made the session, as its first system/init says (§ 4.8): a start
     // that fails or is interrupted before then (a quit) ends it, leaving nothing to resume, and the
     // next start draws a new session, in the same worktree.
-    // Its lessons with it, for a resume of the session (sessions.ts).
-    const save = Effect.andThen(
-      store.saveSession(id, { session, worktree: path, branch }),
-      lessons === ""
-        ? store.unsetMetadata(id, lessonsKey)
-        : store.setMetadata(id, lessonsKey, lessons),
-    )
+    // Its lessons and its ticket's labels with it, for a resume of the session (sessions.ts).
+    const save = store
+      .saveSession(id, { session, worktree: path, branch })
+      .pipe(
+        Effect.andThen(keepLabels(store, id, labels)),
+        Effect.andThen(
+          lessons === ""
+            ? store.unsetMetadata(id, lessonsKey)
+            : store.setMetadata(id, lessonsKey, lessons),
+        ),
+      )
     const begunNow = host.begun(id).pipe(
       Stream.runHead,
       Effect.map(Option.getOrElse(() => false)),
@@ -563,6 +576,7 @@ export const start = (
         sessionId: session,
         cwd: path,
         ...(lessons === "" ? {} : { lessons }),
+        ...(labels.length === 0 ? {} : { labels }),
       })
       // Stopped over a setup problem as it started, the session is sent nothing (§ 4.1).
       const now = yield* Effect.option(host.current(id))
